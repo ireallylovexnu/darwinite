@@ -51,13 +51,22 @@ fi
 cp "$REFIND_SRC" "$ESP/EFI/BOOT/$BOOT_BIN"
 cp "$REFIND_SRC" "$ESP/EFI/refind/$REFIND_BIN"
 
-mkdir -p "$ESP/EFI/BOOT"
+mkdir -p "$ESP/EFI/BOOT" "$ESP/EFI/DARWINITE"
 cat > "$ESP/EFI/BOOT/BOOTX64.CSV" <<EOF
 refind_x64.efi,Darwinite Boot Manager,,rEFInd
 EOF
 cat > "$ESP/EFI/BOOT/BOOTAA64.CSV" <<EOF
 refind_aa64.efi,Darwinite Boot Manager,,rEFInd
 EOF
+
+for f in boot.efi bootbase.efi apfs.efi; do
+  for src in "$ROOT/System/Library/CoreServices/$f" "$ROOT/usr/standalone/i386/$f" "/run/darwinite/sysroot/System/Library/CoreServices/$f"; do
+    if [ -f "$src" ]; then
+      cp "$src" "$ESP/EFI/DARWINITE/$f"
+      break
+    fi
+  done
+done
 
 for d in icons drivers_x64 drivers_aa64 tools_x64 tools_aa64 themes; do
   src=""
