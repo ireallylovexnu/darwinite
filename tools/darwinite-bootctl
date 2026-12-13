@@ -101,14 +101,14 @@ selection_big   icons/selection_big.png
 selection_small icons/selection_small.png
 
 menuentry "Darwinite" {
-    icon /EFI/refind/icons/os_darwin.png
+    icon /EFI/refind/icons/os_mac.png
     volume "Darwinite"
     loader /System/Library/CoreServices/boot.efi
     options "root=${FS}:Darwinite -v"
 }
 
 menuentry "Darwinite (Recovery)" {
-    icon /EFI/refind/icons/os_darwin.png
+    icon /EFI/refind/icons/os_mac.png
     volume "Darwinite"
     loader /System/Library/CoreServices/boot.efi
     options "root=${FS}:Darwinite -s"
