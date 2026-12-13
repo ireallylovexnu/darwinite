@@ -11,7 +11,8 @@
   exponential backoff (`restart-delay`), ordered start and reverse-order shutdown
   with stop hooks.
 - darwinite-installer: Qt6 wizard, disk/user/driver/desktop pages, dry-run and real
-  step execution, NVIDIA 580 -> `image-nvidia`.
+  step execution, plan tests, DPM-installed base/desktop/drivers, and an installed
+  `DPM` alias, NVIDIA 580 -> `nvidia-580`.
 - `darwinite-repo`: single `index.toml`, per-package folders, CI index check.
 - ISO pipeline wired to PureDarwin image flavors; CI build + release assets.
 

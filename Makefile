@@ -1,4 +1,6 @@
-.PHONY: all components dpac dpm init installer test clean
+.PHONY: all components dpac dpm init installer test install clean
+
+PREFIX ?= /usr/local
 
 all: components
 
@@ -24,7 +26,15 @@ test: components
 	sh init/tests/run.sh init/build/darwinite-init
 	cd dpm && dune runtest
 	sh tests/e2e.sh dpac/build/dpac dpm/_build/default/bin/dpm.exe
-	installer/build/darwinite-installer --plan nvidia580 >/dev/null
+	sh installer/tests/run.sh installer/build/darwinite-installer
+
+install: components
+	install -d $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/sbin
+	install -m 755 dpac/build/dpac $(DESTDIR)$(PREFIX)/bin/dpac
+	install -m 755 dpm/_build/default/bin/dpm.exe $(DESTDIR)$(PREFIX)/bin/dpm
+	ln -sf dpm $(DESTDIR)$(PREFIX)/bin/DPM
+	install -m 755 init/build/darwinite-init $(DESTDIR)$(PREFIX)/sbin/darwinite-init
+	install -m 755 installer/build/darwinite-installer $(DESTDIR)$(PREFIX)/bin/darwinite-installer
 
 clean:
 	rm -rf dpac/build init/build installer/build dpm/_build

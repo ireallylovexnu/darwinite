@@ -69,6 +69,8 @@ QList<Step> Installer::plan(const InstallConfig& cfg) {
     s.append({"Install Darwinite base system", dpm,
               {"--repo", repo, "--root", kRoot, "install", "darwinite-base"}, false});
     s.append({"Install DPM", "cp", {isoBin + "/dpm", kRoot + "/usr/bin/dpm"}, false});
+    s.append({"Link DPM command", "sh",
+              {"-c", "ln -sf dpm " + kRoot + "/usr/bin/DPM"}, false});
     s.append({"Install dpac", "cp", {isoBin + "/dpac", kRoot + "/usr/bin/dpac"}, false});
     s.append({"Install init", "cp", {isoBin + "/darwinite-init", kRoot + "/sbin/darwinite-init"}, false});
     s.append({"Install bootloader", "darwinite-bootctl",
