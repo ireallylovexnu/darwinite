@@ -24,7 +24,7 @@ dpm/         DPM package manager (OCaml)
 init/        darwinite-init service manager (C++)
 installer/   graphical installer (C++ / Qt6)
 docs/        architecture, formats, integration
-integration/ PureDarwin build + driver integration
+iso/         PureDarwin image build (CI)
 ```
 
 ## Download
