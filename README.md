@@ -15,6 +15,7 @@ through **rEFInd** for a clean, modern boot menu.
 | Init / service manager | **darwinite-init** | C++ | dinit-style dependency-ordered supervision |
 | Archive codec | **dpac** | C++ | deduplicating, zstd-ultra `.dpm` packer |
 | Installer | **darwinite-installer** | C++ / Qt6 | graphical disk + system installer (APFS/HFS+) |
+| Boot manager | **rEFInd** | EFI | modern graphical boot menu on the ESP |
 | Package repo | **darwinite-repo** | TOML | `index.toml` + `packages/<name>/` |
 
 ## Layout
@@ -24,6 +25,7 @@ dpac/        .dpm archive codec (C++, libzstd)
 dpm/         DPM package manager (OCaml)
 init/        darwinite-init service manager (C++)
 installer/   graphical installer (C++ / Qt6)
+tools/       bootctl/config + packaging helpers
 docs/        architecture, formats, integration
 iso/         PureDarwin image build (CI)
 ```
