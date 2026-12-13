@@ -6,7 +6,8 @@ package manager, init, installer, package format and package repository.
 
 Darwinite keeps PureDarwin's Argon desktop (the `neuswc` Wayland compositor) and its
 GPU stack — `amdgpu`, `i915` and `nouveau` via `fbsdkpi` / drm-kmod — and adds the
-missing system pieces. Installs target **APFS** by default (HFS+ optional).
+missing system pieces. Installs target **APFS** by default (HFS+ optional) and boots
+through **rEFInd** for a clean, modern boot menu.
 
 | Piece | Name | Language | What it does |
 |-------|------|----------|--------------|

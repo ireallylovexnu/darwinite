@@ -20,6 +20,12 @@ PureDarwin builds several images. Darwinite picks one at install time:
 The installer defaults to **APFS** (GPT type `af0a`, formatted with `newfs_apfs` /
 `mkfs.apfs`) to match PureDarwin's APFS support; HFS+ is selectable as an alternative.
 
+## Bootloader
+
+Darwinite uses **rEFInd** as the default boot manager (UEFI). The installer installs
+the `refind` package (config/themes) via DPM and then runs `darwinite-bootctl --bootloader refind`
+to place the loader on the ESP and point it at the selected root filesystem.
+
 ## GPU drivers
 
 | Selection | Backing | Notes |

@@ -15,6 +15,7 @@ printf '%s\n' "$nv" | grep -q 'Format root (APFS)'
 printf '%s\n' "$nv" | grep -q 'Mount root (APFS)'
 printf '%s\n' "$nv" | grep -q 'Install Darwinite base system'
 printf '%s\n' "$nv" | grep -q 'Install GPU driver nvidia-580'
+printf '%s\n' "$nv" | grep -q 'Install rEFInd'
 printf '%s\n' "$nv" | grep -q 'Install Argon desktop'
 printf '%s\n' "$nv" | grep -q '\[destructive\] Wipe partition table'
 
