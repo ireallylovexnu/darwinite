@@ -1,0 +1,16 @@
+build/
+_build/
+*.o
+*.a
+*.so
+*.dylib
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile.cmake
+install_manifest.txt
+.direnv/
+_ops/
+result
+*.swp
+.DS_Store
