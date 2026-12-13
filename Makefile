@@ -23,6 +23,7 @@ test: components
 	sh dpac/tests/run.sh dpac/build/dpac
 	sh init/tests/run.sh init/build/darwinite-init
 	cd dpm && dune runtest
+	sh tests/e2e.sh dpac/build/dpac dpm/_build/default/bin/dpm.exe
 	installer/build/darwinite-installer --plan nvidia580 >/dev/null
 
 clean:

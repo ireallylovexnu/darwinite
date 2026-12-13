@@ -27,6 +27,26 @@ let installed_table ctx =
       (Sys.readdir d);
   tbl
 
+let installed_records ctx =
+  let d = installed_dir ctx in
+  if not (Sys.file_exists d) then []
+  else
+    Array.to_list (Sys.readdir d)
+    |> List.filter (fun f -> Filename.check_suffix f ".toml")
+    |> List.filter_map (fun f ->
+           try Some (Manifest.parse_record (Util.read_file (Filename.concat d f)))
+           with _ -> None)
+
+let prune_empty ctx rel =
+  let rec up dir =
+    if dir <> ctx.root && Util.starts_with ~prefix:ctx.root dir then
+      try
+        Unix.rmdir dir;
+        up (Filename.dirname dir)
+      with _ -> ()
+  in
+  up (Filename.dirname (Filename.concat ctx.root rel))
+
 let dpac_cmd () = try Sys.getenv "DPM_DPAC" with Not_found -> "dpac"
 
 let fetch_package_toml ctx (pkg : Manifest.package) =
@@ -118,9 +138,19 @@ let remove_pkg ctx name =
   let path = record_path ctx name in
   if not (Sys.file_exists path) then Printf.printf "%s is not installed\n" name
   else begin
+    let dependents =
+      installed_records ctx
+      |> List.filter (fun r -> r.Manifest.r_name <> name && List.mem name r.r_depends)
+    in
+    if dependents <> [] && not ctx.force then
+      failwith
+        (Printf.sprintf "%s is required by %s (use --force)" name
+           (String.concat ", " (List.map (fun r -> r.Manifest.r_name) dependents)));
     let r = Manifest.parse_record (Util.read_file path) in
     List.iter
-      (fun rel -> Util.rm_rf (Filename.concat ctx.root rel))
+      (fun rel ->
+        Util.rm_rf (Filename.concat ctx.root rel);
+        prune_empty ctx rel)
       (List.rev r.r_files);
     Util.rm_rf path;
     Printf.printf "removed %s %s\n" r.r_name r.r_version

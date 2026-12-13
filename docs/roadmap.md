@@ -4,7 +4,8 @@
 
 - `.dpm` codec (`dpac`): CDC dedup + zstd-ultra, verify, round-trip tests.
 - DPM: TOML index/manifest parsing, dependency resolution, install/remove/upgrade,
-  sha256 verification, `.dpm` unpack through `dpac`.
+  sha256 verification, `.dpm` unpack through `dpac`, dependency-aware removal, and a
+  self-contained end-to-end test against a generated local repository.
 - darwinite-init: service parsing, dependency graph, supervision, restart policy,
   ordered start and clean shutdown.
 - darwinite-installer: Qt6 wizard, disk/user/driver/desktop pages, dry-run and real
