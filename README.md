@@ -11,7 +11,7 @@ through **rEFInd** for a clean, modern boot menu.
 
 | Piece | Name | Language | What it does |
 |-------|------|----------|--------------|
-| Package manager | **DPM** | OCaml | installs/removes/upgrades packages from `.dpm` archives |
+| Package manager | **DPM** | OCaml | installs/removes/upgrades/verifies packages from `.dpm` archives |
 | Init / service manager | **darwinite-init** | C++ | dinit-style dependency-ordered supervision |
 | Archive codec | **dpac** | C++ | deduplicating, zstd-ultra `.dpm` packer |
 | Installer | **darwinite-installer** | C++ / Qt6 | graphical disk + system installer (APFS/HFS+) |

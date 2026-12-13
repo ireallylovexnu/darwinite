@@ -79,12 +79,18 @@ for d in icons drivers_x64 drivers_aa64 tools_x64 tools_aa64 themes; do
   fi
 done
 
+BANNER_SRC=$(find_file "banner.png" || true)
+if [ -n "$BANNER_SRC" ]; then
+  cp "$BANNER_SRC" "$ESP/EFI/refind/banner.png"
+fi
+
 cat > "$ESP/EFI/refind/refind.conf" <<EOF
 timeout 5
 use_nvram false
 scanfor manual,external
 showtools reboot,shutdown,firmware
 default_selection "Darwinite"
+banner banner.png
 banner_scale fillscreen
 icons_dir icons
 resolution max

@@ -58,6 +58,7 @@ if [ -f "$REFIND_X64" ] && command -v mkfs.vfat >/dev/null 2>&1 && command -v mc
   if [ -d "$SYSROOT/boot/efi/EFI/refind/drivers_x64" ]; then mcopy -si "$ESP_IMG" "$SYSROOT/boot/efi/EFI/refind/drivers_x64" ::/EFI/refind/drivers_x64; fi
   if [ -d "$SYSROOT/boot/efi/EFI/refind/drivers_aa64" ]; then mcopy -si "$ESP_IMG" "$SYSROOT/boot/efi/EFI/refind/drivers_aa64" ::/EFI/refind/drivers_aa64; fi
   if [ -f "$SYSROOT/boot/efi/EFI/refind/refind.conf" ]; then mcopy -i "$ESP_IMG" "$SYSROOT/boot/efi/EFI/refind/refind.conf" ::/EFI/refind/refind.conf; fi
+  if [ -f "$SYSROOT/boot/efi/EFI/refind/banner.png" ]; then mcopy -i "$ESP_IMG" "$SYSROOT/boot/efi/EFI/refind/banner.png" ::/EFI/refind/banner.png; fi
   echo "iso: built EFI boot image ($ESP_IMG)"
 fi
 
