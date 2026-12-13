@@ -51,6 +51,14 @@ fi
 cp "$REFIND_SRC" "$ESP/EFI/BOOT/$BOOT_BIN"
 cp "$REFIND_SRC" "$ESP/EFI/refind/$REFIND_BIN"
 
+mkdir -p "$ESP/EFI/BOOT"
+cat > "$ESP/EFI/BOOT/BOOTX64.CSV" <<EOF
+refind_x64.efi,Darwinite Boot Manager,,rEFInd
+EOF
+cat > "$ESP/EFI/BOOT/BOOTAA64.CSV" <<EOF
+refind_aa64.efi,Darwinite Boot Manager,,rEFInd
+EOF
+
 for d in icons drivers_x64 drivers_aa64 tools_x64 tools_aa64 themes; do
   src=""
   for base in "$ROOT/boot/efi/EFI/refind" "/run/darwinite/sysroot/boot/efi/EFI/refind"; do
@@ -62,35 +70,35 @@ for d in icons drivers_x64 drivers_aa64 tools_x64 tools_aa64 themes; do
   fi
 done
 
-CONF_SRC=$(find_file "refind.conf" || true)
-if [ -n "$CONF_SRC" ]; then
-  cp "$CONF_SRC" "$ESP/EFI/refind/refind.conf"
-else
-  cat > "$ESP/EFI/refind/refind.conf" <<EOF
-timeout 10
+cat > "$ESP/EFI/refind/refind.conf" <<EOF
+timeout 5
 use_nvram false
 scanfor manual,external
-showtools shell,memtest,about,shutdown,reboot,firmware
+showtools reboot,shutdown,firmware
 default_selection "Darwinite"
 banner_scale fillscreen
 icons_dir icons
 resolution max
+use_graphics_for osx,linux,grub,windows
+small_icon_size 48
+big_icon_size 128
+selection_big   icons/selection_big.png
+selection_small icons/selection_small.png
 
 menuentry "Darwinite" {
     icon /EFI/refind/icons/os_darwin.png
     volume "Darwinite"
-    loader /EFI/BOOT/$BOOT_BIN
+    loader /System/Library/CoreServices/boot.efi
     options "root=${FS}:Darwinite -v"
 }
 
 menuentry "Darwinite (Recovery)" {
     icon /EFI/refind/icons/os_darwin.png
     volume "Darwinite"
-    loader /EFI/BOOT/$BOOT_BIN
+    loader /System/Library/CoreServices/boot.efi
     options "root=${FS}:Darwinite -s"
 }
 EOF
-fi
 
 if command -v bless >/dev/null 2>&1; then
   bless --folder "$ESP/EFI/BOOT" --file "$ESP/EFI/BOOT/$BOOT_BIN" --setBoot >/dev/null 2>&1 || true
