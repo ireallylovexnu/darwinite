@@ -13,7 +13,7 @@
 namespace di {
 
 static const int kMaxRestarts = 100;
-static const int kRestartDelayMs = 500;
+static const int kStableSeconds = 10;
 
 Manager::Manager(std::string service_dir, bool verbose, bool exit_when_done)
     : dir_(std::move(service_dir)), verbose_(verbose), exit_when_done_(exit_when_done) {}
@@ -109,6 +109,7 @@ void Manager::launch_process(size_t i) {
     s.pid = pid;
     s.state = State::Running;
     s.ever_started = true;
+    s.last_start = static_cast<long long>(std::time(nullptr));
     by_pid_[pid] = static_cast<int>(i);
     log("started " + s.name + " (pid " + std::to_string(pid) + ")");
 }
@@ -133,6 +134,7 @@ void Manager::run_oneshot(size_t i) {
     s.pid = pid;
     s.state = State::Starting;
     s.ever_started = true;
+    s.last_start = static_cast<long long>(std::time(nullptr));
     int status = 0;
     while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
     s.pid = -1;
@@ -142,6 +144,34 @@ void Manager::run_oneshot(size_t i) {
     s.state = ok ? State::Done : State::Failed;
     log(std::string(ok ? "oneshot done " : "oneshot failed ") + s.name +
         " (status " + std::to_string(s.last_status) + ")");
+}
+
+void Manager::maybe_restart(size_t i, bool ok) {
+    Service& s = services_[i];
+    if (stop_requested_) return;
+    bool want = s.restart == Restart::Always ||
+                (s.restart == Restart::OnFailure && !ok);
+    if (!want) return;
+    std::time_t now = std::time(nullptr);
+    if (s.last_start && now - s.last_start >= kStableSeconds) s.restarts = 0;
+    if (s.restarts >= kMaxRestarts) {
+        log("giving up on " + s.name + " after " + std::to_string(s.restarts) + " restarts");
+        s.state = State::Failed;
+        return;
+    }
+    double base = s.restart_delay > 0 ? s.restart_delay : 0.001;
+    int shift = s.restarts > 6 ? 6 : s.restarts;
+    double delay = base * static_cast<double>(1 << shift);
+    if (delay > 60.0) delay = 60.0;
+    s.restarts++;
+    struct timespec ts{};
+    ts.tv_sec = static_cast<time_t>(delay);
+    ts.tv_nsec = static_cast<long>((delay - static_cast<double>(ts.tv_sec)) * 1e9);
+    nanosleep(&ts, nullptr);
+    if (!stop_requested_) {
+        log("restarting " + s.name + " (attempt " + std::to_string(s.restarts) + ")");
+        start_service(i, true);
+    }
 }
 
 void Manager::start_service(size_t i, bool restarting) {
@@ -159,16 +189,7 @@ void Manager::start_service(size_t i, bool restarting) {
     }
     if (s.type == Type::Oneshot) {
         run_oneshot(i);
-        if (s.state == State::Failed && !stop_requested_) {
-            bool want = s.restart == Restart::Always || s.restart == Restart::OnFailure;
-            if (want && s.restarts < kMaxRestarts) {
-                s.restarts++;
-                struct timespec ts{0, kRestartDelayMs * 1000000L};
-                nanosleep(&ts, nullptr);
-                log("restarting " + s.name + " (attempt " + std::to_string(s.restarts) + ")");
-                start_service(i, true);
-            }
-        }
+        maybe_restart(i, s.state == State::Done);
         return;
     }
     launch_process(i);
@@ -191,17 +212,7 @@ bool Manager::handle_exit(pid_t pid, int status) {
     log(s.name + " exited (status " + std::to_string(s.last_status) + ")");
 
     if (stop_requested_) { s.state = State::Stopped; return true; }
-    bool want = s.restart == Restart::Always ||
-                (s.restart == Restart::OnFailure && !ok);
-    if (want && s.restarts < kMaxRestarts) {
-        s.restarts++;
-        struct timespec ts{0, kRestartDelayMs * 1000000L};
-        nanosleep(&ts, nullptr);
-        if (!stop_requested_) {
-            log("restarting " + s.name + " (attempt " + std::to_string(s.restarts) + ")");
-            start_service(i, true);
-        }
-    }
+    maybe_restart(i, ok);
     return true;
 }
 
@@ -212,28 +223,47 @@ bool Manager::any_active() const {
 }
 
 void Manager::stop_all() {
-    for (auto& s : services_) {
-        if (s.state == State::Running || s.state == State::Starting) {
-            if (!s.stop_command.empty()) {
-                pid_t p = fork();
-                if (p == 0) {
-                    execl("/bin/sh", "sh", "-c", s.stop_command.c_str(),
-                          static_cast<char*>(nullptr));
-                    _exit(127);
+    std::vector<int> active;
+    for (int idx : order_) {
+        const Service& s = services_[idx];
+        if (s.state == State::Running || s.state == State::Starting)
+            active.push_back(idx);
+    }
+    for (auto it = active.rbegin(); it != active.rend(); ++it) {
+        Service& s = services_[*it];
+        if (!s.stop_command.empty()) {
+            pid_t p = fork();
+            if (p == 0) {
+                execl("/bin/sh", "sh", "-c", s.stop_command.c_str(),
+                      static_cast<char*>(nullptr));
+                _exit(127);
+            }
+            if (p > 0) {
+                int st = 0;
+                bool done = false;
+                for (int waited = 0; waited < 1000; waited += 10) {
+                    pid_t r = waitpid(p, &st, WNOHANG);
+                    if (r == p || (r < 0 && errno != EINTR)) { done = true; break; }
+                    struct timespec ts{0, 10 * 1000000L};
+                    nanosleep(&ts, nullptr);
+                }
+                if (!done) {
+                    kill(p, SIGKILL);
+                    while (waitpid(p, &st, 0) < 0 && errno == EINTR) {}
                 }
             }
-            if (s.pid > 0) {
-                log("stopping " + s.name);
-                kill(-s.pid, SIGTERM);
-                kill(s.pid, SIGTERM);
-            }
+        }
+        if (s.pid > 0) {
+            log("stopping " + s.name);
+            kill(-s.pid, SIGTERM);
+            kill(s.pid, SIGTERM);
         }
     }
     for (int waited = 0; waited < 5000; waited += 50) {
-        bool active = false;
+        bool running = false;
         for (auto& s : services_)
-            if (s.state == State::Running || s.state == State::Starting) active = true;
-        if (!active) break;
+            if (s.state == State::Running || s.state == State::Starting) running = true;
+        if (!running) break;
         int status = 0;
         pid_t p;
         while ((p = waitpid(-1, &status, WNOHANG)) > 0) {
@@ -247,13 +277,12 @@ void Manager::stop_all() {
         struct timespec ts{0, 50 * 1000000L};
         nanosleep(&ts, nullptr);
     }
-    for (auto& s : services_) {
-        if (s.state == State::Running || s.state == State::Starting) {
-            if (s.pid > 0) {
-                log("killing " + s.name);
-                kill(-s.pid, SIGKILL);
-                kill(s.pid, SIGKILL);
-            }
+    for (auto it = active.rbegin(); it != active.rend(); ++it) {
+        Service& s = services_[*it];
+        if ((s.state == State::Running || s.state == State::Starting) && s.pid > 0) {
+            log("killing " + s.name);
+            kill(-s.pid, SIGKILL);
+            kill(s.pid, SIGKILL);
         }
     }
     int status = 0;

@@ -7,8 +7,9 @@
   sha256 verification, `.dpm` unpack through `dpac`, dependency-aware removal,
   `verify` against recorded file hashes, and a self-contained end-to-end test against
   a generated local repository.
-- darwinite-init: service parsing, dependency graph, supervision, restart policy,
-  ordered start and clean shutdown.
+- darwinite-init: service parsing, dependency graph, supervision, restart policy with
+  exponential backoff (`restart-delay`), ordered start and reverse-order shutdown
+  with stop hooks.
 - darwinite-installer: Qt6 wizard, disk/user/driver/desktop pages, dry-run and real
   step execution, NVIDIA 580 -> `image-nvidia`.
 - `darwinite-repo`: single `index.toml`, per-package folders, CI index check.

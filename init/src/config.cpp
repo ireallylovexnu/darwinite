@@ -58,6 +58,14 @@ bool parse_service_file(const std::string& path, Service& out, std::string& err)
             else if (r == "on-failure" || r == "onfailure") out.restart = Restart::OnFailure;
             else if (r == "always" || r == "true") out.restart = Restart::Always;
             else { err = path + ":" + std::to_string(lineno) + ": unknown restart '" + unq + "'"; return false; }
+        } else if (key == "restart-delay") {
+            try {
+                out.restart_delay = std::stod(unq);
+            } catch (...) {
+                err = path + ":" + std::to_string(lineno) + ": invalid restart-delay '" + unq + "'";
+                return false;
+            }
+            if (out.restart_delay < 0) out.restart_delay = 0;
         } else if (key == "depends-on" || key == "depends") {
             out.depends_on = split_ws(unq);
         } else if (key == "after") {

@@ -26,7 +26,8 @@ ships no Apple-proprietary binaries.
   clean. See `package-format.md`.
 - **darwinite-init** (C++): a dinit-style service manager. Parses
   `/etc/dinit.d/*.service`, builds a dependency graph, starts services in order,
-  supervises them, restarts per policy and stops them on shutdown.
+  supervises them, restarts per policy with exponential backoff (`restart-delay`),
+  and shuts down in reverse order, running each stop hook before signalling.
 - **darwinite-installer** (Qt6/C++): partitions a disk, then installs the base system,
   components and chosen GPU driver with DPM from the repository carried on the ISO.
   NVIDIA 580 selects the `nvidia` flavor + `nvidia-580` package.

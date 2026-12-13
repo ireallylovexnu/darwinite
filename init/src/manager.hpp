@@ -26,6 +26,7 @@ private:
     void start_service(size_t i, bool restarting);
     void launch_process(size_t i);
     void run_oneshot(size_t i);
+    void maybe_restart(size_t i, bool ok);
     bool handle_exit(pid_t pid, int status);
     bool any_active() const;
     void stop_all();

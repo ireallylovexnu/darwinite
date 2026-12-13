@@ -48,6 +48,9 @@ struct Service {
     std::vector<std::string> before;
     std::vector<std::pair<std::string, std::string>> env;
 
+    double restart_delay = 0.5;
+    long long last_start = 0;
+
     
     pid_t pid = -1;
     State state = State::Stopped;
