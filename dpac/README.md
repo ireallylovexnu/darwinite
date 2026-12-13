@@ -15,6 +15,7 @@ matching (window log 27).
 dpac pack   <dir>     <out.dpm>    # tar a dir and compress it into a .dpm
 dpac unpack <in.dpm>  <dir>        # decompress and extract
 dpac info   <in.dpm>               # sizes, ratios, chunk counts
+dpac list   <in.dpm>               # list contents
 dpac verify <in.dpm>               # hash-check every unique chunk + replay
 ```
 
