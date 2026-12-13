@@ -106,6 +106,12 @@ QWizardPage* InstallWizard::makeDrivers() {
     driverNote_ = new QLabel(page);
     driverNote_->setWordWrap(true);
     form->addRow(driverNote_);
+
+    fsBox_ = new QComboBox(page);
+    fsBox_->addItem(Installer::filesystemLabel(Filesystem::Apfs), int(Filesystem::Apfs));
+    fsBox_->addItem(Installer::filesystemLabel(Filesystem::HfsPlus), int(Filesystem::HfsPlus));
+    form->addRow("Root filesystem:", fsBox_);
+
     lay->addLayout(form);
 
     desktopBox_ = new QCheckBox("Install the Argon desktop (Wayland) and Xorg", page);
@@ -166,6 +172,7 @@ InstallConfig InstallWizard::collect() const {
     cfg.fullName = nameEdit_->text().trimmed();
     cfg.password = passEdit_->text();
     cfg.gpu = GpuDriver(driverBox_->currentData().toInt());
+    cfg.fs = Filesystem(fsBox_->currentData().toInt());
     cfg.installDesktop = desktopBox_->isChecked();
     return cfg;
 }
@@ -179,6 +186,7 @@ void InstallWizard::onRun() {
     log_->clear();
     log_->appendPlainText(QString("Driver: %1").arg(Installer::driverLabel(cfg.gpu)));
     log_->appendPlainText(QString("Image:  %1").arg(Installer::imageFlavor(cfg.gpu)));
+    log_->appendPlainText(QString("Root FS: %1").arg(Installer::filesystemLabel(cfg.fs)));
     log_->appendPlainText(QString("Disk:   %1").arg(cfg.targetDisk));
     log_->appendPlainText(simulate ? "=== DRY RUN ===" : "=== INSTALLING ===");
 

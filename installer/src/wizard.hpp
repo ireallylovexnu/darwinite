@@ -30,6 +30,7 @@ private:
     QLineEdit* nameEdit_ = nullptr;
     QLineEdit* passEdit_ = nullptr;
     QComboBox* driverBox_ = nullptr;
+    QComboBox* fsBox_ = nullptr;
     QLabel* driverNote_ = nullptr;
     QCheckBox* desktopBox_ = nullptr;
     QCheckBox* dryRunBox_ = nullptr;

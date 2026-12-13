@@ -5,6 +5,7 @@
 #include <functional>
 
 enum class GpuDriver { Auto, AmdGpu, I915, Nouveau, Nvidia580 };
+enum class Filesystem { Apfs, HfsPlus };
 
 struct InstallConfig {
     QString targetDisk;
@@ -13,6 +14,7 @@ struct InstallConfig {
     QString fullName;
     QString password;
     GpuDriver gpu = GpuDriver::Auto;
+    Filesystem fs = Filesystem::Apfs;
     bool installDesktop = true;
 };
 
@@ -27,6 +29,7 @@ class Installer {
 public:
     static QString driverLabel(GpuDriver d);
     static QString imageFlavor(GpuDriver d);
+    static QString filesystemLabel(Filesystem f);
     static QStringList dpmPackages(GpuDriver d);
     static bool requiresMaxwellPascalVolta(GpuDriver d);
     static QList<Step> plan(const InstallConfig& cfg);

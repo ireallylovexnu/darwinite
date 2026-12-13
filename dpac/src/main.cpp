@@ -297,7 +297,7 @@ static bool untar_bytes(const Bytes& tar, const std::string& dest) {
         p += blocks * 512;
     }
     for (const auto& [path, mode] : dir_modes)
-        fs::permissions(path, static_cast<fs::perms>((mode & 07777) | 0700),
+        fs::permissions(path, static_cast<fs::perms>(mode & 07777),
                         fs::perm_options::replace, ec);
     return true;
 }

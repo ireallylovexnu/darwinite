@@ -32,6 +32,13 @@ QString Installer::imageFlavor(GpuDriver d) {
     }
 }
 
+QString Installer::filesystemLabel(Filesystem f) {
+    switch (f) {
+        case Filesystem::HfsPlus: return "HFS+";
+        default:                  return "APFS";
+    }
+}
+
 QStringList Installer::dpmPackages(GpuDriver d) {
     switch (d) {
         case GpuDriver::AmdGpu:    return {"gpu-amdgpu"};
@@ -54,13 +61,21 @@ QList<Step> Installer::plan(const InstallConfig& cfg) {
     const QString isoBin = kIsoBase + "/bin";
     const QString dpm = isoBin + "/dpm";
     const QString repo = kIsoBase + "/repo/index.toml";
+    const QString rootType = cfg.fs == Filesystem::HfsPlus ? "af00" : "af0a";
+    const QString fsLabel = filesystemLabel(cfg.fs);
 
     s.append({"Wipe partition table", "sgdisk", {"--zap-all", disk}, true});
     s.append({"Create EFI + root partitions", "sgdisk",
               {"-n", "1:0:+512M", "-t", "1:ef00",
-               "-n", "2:0:0", "-t", "2:8300", disk}, true});
+               "-n", "2:0:0", "-t", "2:" + rootType, disk}, true});
     s.append({"Format EFI (FAT32)", "mkfs.vfat", {"-F", "32", esp}, true});
-    s.append({"Format root (ext4)", "mkfs.ext4", {"-F", root}, true});
+    if (cfg.fs == Filesystem::HfsPlus) {
+        s.append({"Format root (HFS+)", "sh",
+                  {"-c", "newfs_hfs -v Darwinite " + root + " 2>/dev/null || mkfs.hfsplus -L Darwinite " + root}, true});
+    } else {
+        s.append({"Format root (APFS)", "sh",
+                  {"-c", "newfs_apfs -v Darwinite " + root + " 2>/dev/null || mkfs.apfs -L Darwinite " + root}, true});
+    }
     s.append({"Mount root", "mount", {root, kRoot}, false});
     s.append({"Mount ESP", "sh", {"-c",
               "mkdir -p " + kRoot + "/boot/efi && mount " + esp + " " + kRoot + "/boot/efi"}, false});

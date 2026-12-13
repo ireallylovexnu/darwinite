@@ -25,4 +25,8 @@ if printf '%s\n' "$auto" | grep -q 'Install GPU driver'; then
   exit 1
 fi
 
+hfs="$("$BIN" --plan amd --fs hfs+)"
+printf '%s\n' "$hfs" | grep -q 'Filesystem:      HFS+'
+printf '%s\n' "$hfs" | grep -q 'Format root (HFS+)'
+
 echo "installer tests passed"
