@@ -45,6 +45,10 @@ DPM pulls from <https://github.com/ireallylovexnu/darwinite-repo>, which publish
 single `index.toml` and per-package folders containing `package.toml` and a `.dpm`
 archive.
 
+For packaging XNU/Darwin binaries from Linux, use `tools/mkpkg.sh` (`init`, `check`,
+`lipo`, `pack`). Binaries shipped to Darwinite must be Mach-O (not ELF); `check`
+rejects ELF and enforces Mach-O unless `ALLOW_NON_MACHO=1` for data/meta packages.
+
 ## License
 
 BSD-2-Clause. Darwin/XNU itself is covered by the Apple Public Source License; PureDarwin and

@@ -145,6 +145,17 @@ let () =
     | [] -> print_help ()
     | ("help" | "--help") :: _ -> print_help ()
     | ("version" | "--version") :: _ -> print_endline version
+    | "doctor" :: _ ->
+        let dpac = Install.dpac_cmd () in
+        let dpac_ok = Sys.command (Printf.sprintf "command -v %s >/dev/null 2>&1" (Filename.quote dpac)) = 0 in
+        let curl_ok = Sys.command "command -v curl >/dev/null 2>&1" = 0 in
+        Printf.printf "dpac:  %s (%s)\n" (if dpac_ok then "ok" else "missing") dpac;
+        Printf.printf "curl:  %s\n" (if curl_ok then "ok" else "missing");
+        Printf.printf "root:  %s\n" ctx.root;
+        Printf.printf "db:    %s\n" ctx.db;
+        Printf.printf "cache: %s\n" ctx.cache;
+        Printf.printf "repo:  %s\n" ctx.base;
+        if not dpac_ok || not curl_ok then exit 1
     | "update" :: _ -> cmd_update ()
     | "search" :: terms ->
         let idx = load_index () in
