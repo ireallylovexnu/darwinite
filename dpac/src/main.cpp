@@ -495,7 +495,7 @@ static bool info(const std::string& in_path) {
               << "unique_chunks:   " << a.unique.size() << "\n"
               << "payload_raw:     " << a.payload_raw_size << "\n"
               << "payload_cmp:     " << a.payload.size() << "\n"
-              << "codec:           " << ((a.flags & kFlagStored) ? "stored" : "zstd-22-ldm27") << "\n";
+              << "codec:           " << ((a.flags & kFlagStored) ? "stored" : "zstd") << "\n";
     if (a.original_size) std::cout << "total_ratio:     " << double(a.original_size) / double(in.size()) << "x\n";
     if (cr) std::cout << "zstd_ratio:      " << cr << "x\n";
     if (dedup) std::cout << "dedup_ratio:     " << dedup << "x\n";
