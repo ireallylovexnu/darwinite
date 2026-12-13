@@ -18,6 +18,7 @@ let print_help () =
      \  remove <name>...       remove installed packages\n\
      \  upgrade                upgrade all installed packages\n\
      \  files <name>           list files owned by an installed package\n\
+     \  verify [name]...       check installed files against recorded hashes\n\
      \  build <dir>            pack a package directory into a .dpm\n\
      \  version                print version\n\n\
      options:\n\
@@ -186,6 +187,19 @@ let () =
         (match Install.files_of ctx name with
          | None -> Printf.eprintf "DPM: %s is not installed\n" name; exit 1
          | Some r -> List.iter print_endline r.Manifest.r_files)
+    | "verify" :: names ->
+        let inst = installed () in
+        let targets =
+          if names = [] then Hashtbl.to_seq_keys inst |> List.of_seq else names
+        in
+        let ok =
+          List.fold_left
+            (fun acc n ->
+              let good = Install.verify_pkg ctx n in
+              good && acc)
+            true targets
+        in
+        if not ok then exit 1
     | "build" :: dir :: _ ->
         let m =
           Manifest.parse_manifest (Util.read_file (Filename.concat dir "package.toml"))

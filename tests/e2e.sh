@@ -102,6 +102,15 @@ test -f "$RUN_ROOT/usr/share/app/README"
 dpm list installed | grep -q app
 dpm list installed | grep -q libfoo
 dpm files libfoo | grep -q 'usr/lib/libfoo.txt'
+dpm verify app libfoo >/dev/null
+
+printf 'tampered\n' > "$RUN_ROOT/usr/share/app/README"
+if dpm verify app >/dev/null 2>&1; then
+  echo "e2e: verify should have detected the modified file" >&2
+  exit 1
+fi
+printf 'app readme\n' > "$RUN_ROOT/usr/share/app/README"
+dpm verify app >/dev/null
 
 if dpm remove libfoo >/dev/null 2>&1; then
   echo "e2e: removing a required package should have failed" >&2

@@ -115,18 +115,21 @@ let install_pkg ctx (pkg : Manifest.package) =
               let relroot =
                 if prefix_rel = "" then rel2 else Filename.concat prefix_rel rel2
               in
-              files := relroot :: !files
+              let h = try Util.sha256_file dst with _ -> "" in
+              files := (relroot, h) :: !files
             end)
       entries
   in
   walk "";
+  let entries = List.rev !files in
   let rec_ =
     {
       Manifest.r_name = pkg.name;
       r_version = pkg.version;
       r_prefix = prefix;
       r_depends = pkg.depends;
-      r_files = List.rev !files;
+      r_files = List.map fst entries;
+      r_hashes = List.map snd entries;
     }
   in
   Util.write_file (record_path ctx pkg.name) (Manifest.record_to_string rec_);
@@ -160,3 +163,31 @@ let files_of ctx name =
   let path = record_path ctx name in
   if not (Sys.file_exists path) then None
   else Some (Manifest.parse_record (Util.read_file path))
+
+let verify_pkg ctx name =
+  match files_of ctx name with
+  | None ->
+      Printf.printf "%s is not installed\n" name;
+      false
+  | Some r ->
+      let rec check ok files hashes =
+        match files, hashes with
+        | f :: fs, h :: hs ->
+            let path = Filename.concat ctx.root f in
+            if not (Sys.file_exists path) then begin
+              Printf.printf "missing: %s\n" f;
+              check false fs hs
+            end
+            else begin
+              let got = try Util.sha256_file path with _ -> "" in
+              if h <> "" && got <> h then begin
+                Printf.printf "changed: %s\n" f;
+                check false fs hs
+              end
+              else check ok fs hs
+            end
+        | _ -> ok
+      in
+      let ok = check true r.Manifest.r_files r.r_hashes in
+      if ok then Printf.printf "%s %s: ok\n" r.r_name r.r_version;
+      ok

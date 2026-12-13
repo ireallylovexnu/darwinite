@@ -81,11 +81,14 @@ DPM install <name>...
 DPM remove <name>...
 DPM upgrade
 DPM files <name>
+DPM verify [name]...
 DPM build <dir>
 ```
 
 Global options: `--root`, `--db`, `--cache`, `--repo`, `--force`, `--yes`.
 
 `DPM install` resolves `depends` transitively, installs in dependency order, verifies
-each archive's `sha256`, and records the installed files under `<root>/var/lib/dpm`.
-`DPM remove` deletes exactly those files.
+each archive's `sha256`, and records the installed files and their hashes under
+`<root>/var/lib/dpm`. `DPM remove` deletes exactly those files (refusing to remove a
+package another package still depends on), and `DPM verify` re-hashes installed files
+to detect tampering or drift.

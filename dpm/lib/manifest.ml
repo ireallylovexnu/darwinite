@@ -39,6 +39,7 @@ type record = {
   r_prefix : string;
   r_depends : string list;
   r_files : string list;
+  r_hashes : string list;
 }
 
 let gstr t k d = match Toml.tab_get t k with Some (Toml.VStr s) -> s | _ -> d
@@ -108,6 +109,7 @@ let parse_record content =
     r_prefix = gstr root "prefix" "/usr";
     r_depends = garr root "depends";
     r_files = garr root "files";
+    r_hashes = garr root "hashes";
   }
 
 let q s = Printf.sprintf "\"%s\"" (String.escaped s)
@@ -116,6 +118,6 @@ let arr items = "[" ^ String.concat ", " (List.map q items) ^ "]"
 
 let record_to_string r =
   Printf.sprintf
-    "name = %s\nversion = %s\nprefix = %s\ndepends = %s\nfiles = %s\n"
+    "name = %s\nversion = %s\nprefix = %s\ndepends = %s\nfiles = %s\nhashes = %s\n"
     (q r.r_name) (q r.r_version) (q r.r_prefix)
-    (arr r.r_depends) (arr r.r_files)
+    (arr r.r_depends) (arr r.r_files) (arr r.r_hashes)

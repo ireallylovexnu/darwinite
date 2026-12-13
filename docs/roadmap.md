@@ -4,8 +4,9 @@
 
 - `.dpm` codec (`dpac`): CDC dedup + zstd-ultra, verify, round-trip tests.
 - DPM: TOML index/manifest parsing, dependency resolution, install/remove/upgrade,
-  sha256 verification, `.dpm` unpack through `dpac`, dependency-aware removal, and a
-  self-contained end-to-end test against a generated local repository.
+  sha256 verification, `.dpm` unpack through `dpac`, dependency-aware removal,
+  `verify` against recorded file hashes, and a self-contained end-to-end test against
+  a generated local repository.
 - darwinite-init: service parsing, dependency graph, supervision, restart policy,
   ordered start and clean shutdown.
 - darwinite-installer: Qt6 wizard, disk/user/driver/desktop pages, dry-run and real
@@ -22,5 +23,4 @@
 - Reproducible `.dpm` (already deterministic tar; expose a `--reproducible` check).
 - Delta packages: reuse the chunk table across versions to download only changed
   chunks.
-- `DPM verify` to re-check installed file hashes against the database.
 - Signed `index.toml` and per-archive signatures.
