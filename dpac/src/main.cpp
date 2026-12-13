@@ -1,6 +1,6 @@
-// dpac - Darwinite Package Archive Codec
-// Packs a package directory into a .dpm file (content-defined dedup + zstd ultra/LDM)
-// and unpacks it back, byte for byte. See docs/dpa-format.md.
+
+
+
 #include "fastcdc.hpp"
 #include "sha256.hpp"
 
@@ -25,9 +25,9 @@ using Bytes = std::vector<uint8_t>;
 
 static const char* kMagic = "DPA1";
 static const uint16_t kVersion = 1;
-static const uint16_t kFlagStored = 1; // payload is stored uncompressed
+static const uint16_t kFlagStored = 1; 
 
-// ---------- little-endian helpers ----------
+
 static void put_u16(Bytes& b, uint16_t v) { b.push_back(v & 0xff); b.push_back((v >> 8) & 0xff); }
 static void put_u32(Bytes& b, uint32_t v) { for (int i = 0; i < 4; ++i) b.push_back((v >> (i*8)) & 0xff); }
 static void put_u64(Bytes& b, uint64_t v) { for (int i = 0; i < 8; ++i) b.push_back((v >> (i*8)) & 0xff); }
@@ -44,7 +44,7 @@ struct Reader {
     }
 };
 
-// ---------- file io ----------
+
 static bool read_file(const std::string& path, Bytes& out) {
     std::ifstream f(path, std::ios::binary);
     if (!f) return false;
@@ -80,7 +80,7 @@ static bool run_capture(const std::string& cmd, Bytes& out) {
     return rc == 0;
 }
 
-// ---------- tar ----------
+
 static bool tar_dir(const std::string& dir, Bytes& out) {
     std::string cmd = "tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner "
                       "--format=gnu -cf - -C " + sh_quote(dir) + " . 2>/dev/null";
@@ -104,7 +104,7 @@ static bool untar_bytes(const Bytes& tar, const std::string& dest) {
     return ok;
 }
 
-// ---------- zstd ----------
+
 static bool zstd_compress(const Bytes& src, Bytes& dst) {
     ZSTD_CCtx* c = ZSTD_createCCtx();
     if (!c) return false;
@@ -129,14 +129,14 @@ static bool zstd_decompress(const uint8_t* src, size_t src_n, Bytes& dst, size_t
     return true;
 }
 
-// ---------- format ----------
+
 struct Archive {
     uint16_t flags = 0;
     uint64_t original_size = 0;
-    std::vector<uint32_t> logical;        // blob_id per logical chunk, in order
+    std::vector<uint32_t> logical;        
     struct Unique { uint32_t raw_size; std::array<uint8_t,16> hash; };
     std::vector<Unique> unique;
-    Bytes payload;                        // compressed or stored unique-blob stream
+    Bytes payload;                        
     uint64_t payload_raw_size = 0;
 };
 
@@ -144,14 +144,14 @@ static bool pack(const std::string& dir, const std::string& out_path) {
     Bytes tar;
     if (!tar_dir(dir, tar)) { std::cerr << "dpac: could not tar " << dir << "\n"; return false; }
 
-    dpa::FastCdc cdc; // default 2K/8K/64K
+    dpa::FastCdc cdc; 
     std::vector<size_t> cuts = cdc.split(tar.data(), tar.size());
 
     Archive a;
     a.flags = 0;
     a.original_size = tar.size();
 
-    // unique blob stream + dedup map keyed by 16-byte hash
+    
     Bytes unique_stream;
     std::unordered_map<std::string, uint32_t> seen;
     std::map<std::pair<uint32_t,std::string>, uint32_t> guard;
@@ -186,7 +186,7 @@ static bool pack(const std::string& dir, const std::string& out_path) {
         a.payload = std::move(unique_stream);
     }
 
-    // serialize
+    
     Bytes out;
     out.insert(out.end(), kMagic, kMagic + 4);
     put_u16(out, kVersion);
@@ -278,10 +278,8 @@ static bool info(const std::string& in_path) {
     if (!read_file(in_path, in)) { std::cerr << "dpac: could not read " << in_path << "\n"; return false; }
     Archive a;
     if (!parse_archive(in, a)) return false;
-    uint64_t unique_raw = 0;
-    for (auto& u : a.unique) unique_raw += u.raw_size;
-    double cr = a.payload_raw_size ? double(a.payload_raw_size) / double(a.payload.size()) : 0;
-    double dedup = unique_raw ? double(a.payload_raw_size) / double(unique_raw) : 0;
+    double cr = a.payload.size() ? double(a.payload_raw_size) / double(a.payload.size()) : 0;
+    double dedup = a.payload_raw_size ? double(a.original_size) / double(a.payload_raw_size) : 0;
     std::cout << "file:            " << in_path << "\n"
               << "original_size:   " << a.original_size << "\n"
               << "stored_size:     " << in.size() << "\n"
@@ -301,7 +299,7 @@ static bool verify(const std::string& in_path) {
     if (!read_file(in_path, in)) return false;
     Archive a;
     if (!parse_archive(in, a)) return false;
-    // independent hash check on decompressed blob stream
+    
     Bytes raw;
     if (a.flags & kFlagStored) raw = a.payload;
     else if (!zstd_decompress(a.payload.data(), a.payload.size(), raw, a.payload_raw_size)) {

@@ -12,5 +12,7 @@ install_manifest.txt
 .direnv/
 _ops/
 result
+result-*
+dist/
 *.swp
 .DS_Store

@@ -1,0 +1,43 @@
+name: iso
+
+on:
+  workflow_dispatch:
+    inputs:
+      flavor:
+        description: "PureDarwin image flavor (default, nvidia, apfs, sb)"
+        default: "default"
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        flavor: [default, nvidia]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v27
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Install toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ocaml dune ocaml-findlib libzstd-dev qt6-base-dev qt6-base-dev-tools \
+            build-essential cmake pkg-config
+      - name: Build ISO
+        env:
+          FLAVOR: ${{ github.event.inputs.flavor || matrix.flavor }}
+        run: sh iso/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darwinite-iso-${{ matrix.flavor }}
+          path: dist/*
+      - name: Publish release asset
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.iso

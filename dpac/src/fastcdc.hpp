@@ -1,4 +1,4 @@
-// FastCDC-style content-defined chunking (gear rolling hash). Header-only.
+
 #pragma once
 #include <cstdint>
 #include <cstddef>
@@ -8,13 +8,13 @@ namespace dpa {
 
 class FastCdc {
 public:
-    // min/avg/max in bytes. avg must be a power of two.
+    
     FastCdc(size_t min_size = 2048, size_t avg_size = 8192, size_t max_size = 65536)
         : min_(min_size), max_(max_size) {
         size_t bits = 0;
         while ((size_t(1) << bits) < avg_size) ++bits;
         mask_ = (size_t(1) << bits) - 1;
-        // deterministic gear table
+        
         uint64_t x = 0x9E3779B97F4A7C15ULL;
         for (auto& g : gear_) {
             x ^= x >> 12; x ^= x << 25; x ^= x >> 27;
@@ -22,8 +22,8 @@ public:
         }
     }
 
-    // Split buf into chunks; returns byte offsets of chunk starts (including 0),
-    // terminated by buf.size(). Produces ranges [starts[i], starts[i+1]).
+    
+    
     std::vector<size_t> split(const uint8_t* buf, size_t n) const {
         std::vector<size_t> starts;
         size_t pos = 0;
@@ -53,4 +53,4 @@ private:
     uint64_t gear_[256];
 };
 
-} // namespace dpa
+} 

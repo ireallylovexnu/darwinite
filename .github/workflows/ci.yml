@@ -1,0 +1,22 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ocaml dune ocaml-findlib libzstd-dev qt6-base-dev qt6-base-dev-tools \
+            build-essential cmake pkg-config
+      - name: Build components
+        run: make components
+      - name: Test
+        run: make test

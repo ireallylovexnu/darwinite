@@ -1,0 +1,123 @@
+#include "backend.hpp"
+
+#include <QProcess>
+#include <QFileInfo>
+#include <QChar>
+
+namespace {
+const QString kIsoBase = "/run/darwinite/iso";
+const QString kRoot = "/mnt/darwinite";
+
+QString partName(const QString& disk, int n) {
+    if (!disk.isEmpty() && disk.back().isDigit())
+        return disk + "p" + QString::number(n);
+    return disk + QString::number(n);
+}
+}
+
+QString Installer::driverLabel(GpuDriver d) {
+    switch (d) {
+        case GpuDriver::AmdGpu:   return "AMD — amdgpu (drm-kmod)";
+        case GpuDriver::I915:     return "Intel — i915 (drm-kmod)";
+        case GpuDriver::Nouveau:  return "NVIDIA — nouveau (drm-kmod)";
+        case GpuDriver::Nvidia580:return "NVIDIA 580 (proprietary, PDNVLoader)";
+        default:                  return "Auto-detect (firmware framebuffer fallback)";
+    }
+}
+
+QString Installer::imageFlavor(GpuDriver d) {
+    switch (d) {
+        case GpuDriver::Nvidia580: return "nvidia";
+        default:                   return "default";
+    }
+}
+
+QStringList Installer::dpmPackages(GpuDriver d) {
+    switch (d) {
+        case GpuDriver::AmdGpu:    return {"gpu-amdgpu"};
+        case GpuDriver::I915:      return {"gpu-i915"};
+        case GpuDriver::Nouveau:   return {"gpu-nouveau"};
+        case GpuDriver::Nvidia580: return {"nvidia-580"};
+        default:                   return {};
+    }
+}
+
+bool Installer::requiresMaxwellPascalVolta(GpuDriver d) {
+    return d == GpuDriver::Nvidia580;
+}
+
+QList<Step> Installer::plan(const InstallConfig& cfg) {
+    QList<Step> s;
+    const QString disk = cfg.targetDisk;
+    const QString esp = partName(disk, 1);
+    const QString root = partName(disk, 2);
+    const QString img = kIsoBase + "/images/" + imageFlavor(cfg.gpu) + ".dpm";
+    const QString isoBin = kIsoBase + "/bin";
+
+    s.append({"Wipe partition table", "sgdisk", {"--zap-all", disk}, true});
+    s.append({"Create EFI + root partitions", "sgdisk",
+              {"-n", "1:0:+512M", "-t", "1:ef00",
+               "-n", "2:0:0", "-t", "2:8300", disk}, true});
+    s.append({"Format EFI (FAT32)", "mkfs.vfat", {"-F", "32", esp}, true});
+    s.append({"Format root (ext4)", "mkfs.ext4", {"-F", root}, true});
+    s.append({"Mount root", "mount", {root, kRoot}, false});
+    s.append({"Mount ESP", "sh", {"-c",
+              "mkdir -p " + kRoot + "/boot/efi && mount " + esp + " " + kRoot + "/boot/efi"}, false});
+    s.append({"Unpack PureDarwin image (" + imageFlavor(cfg.gpu) + ")", "dpac",
+              {"unpack", img, kRoot}, false});
+    s.append({"Install DPM", "cp", {isoBin + "/dpm", kRoot + "/usr/bin/dpm"}, false});
+    s.append({"Install dpac", "cp", {isoBin + "/dpac", kRoot + "/usr/bin/dpac"}, false});
+    s.append({"Install init", "cp", {isoBin + "/darwinite-init", kRoot + "/sbin/darwinite-init"}, false});
+    s.append({"Install bootloader", "darwinite-bootctl",
+              {"install", "--esp", esp, "--root", root}, false});
+    s.append({"Configure hostname and user", "darwinite-config",
+              {"--root", kRoot, "--hostname", cfg.hostname,
+               "--user", cfg.username, "--fullname", cfg.fullName}, false});
+
+    if (cfg.installDesktop) {
+        s.append({"Install Argon desktop", "dpm", {"--root", kRoot, "install", "argon-desktop"}, false});
+        s.append({"Install Xorg", "dpm", {"--root", kRoot, "install", "xorg-server", "mesa"}, false});
+    }
+
+    for (const QString& pkg : dpmPackages(cfg.gpu)) {
+        s.append({"Install GPU driver " + pkg, "dpm",
+                  {"--root", kRoot, "install", pkg}, false});
+    }
+
+    s.append({"Flush filesystems", "sync", {}, false});
+    s.append({"Unmount ESP", "umount", {kRoot + "/boot/efi"}, false});
+    s.append({"Unmount root", "umount", {kRoot}, false});
+    return s;
+}
+
+bool Installer::run(const InstallConfig& cfg, bool simulate,
+                    const std::function<void(int, const QString&)>& progress,
+                    QString& error) {
+    if (cfg.targetDisk.trimmed().isEmpty()) {
+        error = "No target disk selected.";
+        return false;
+    }
+    const QList<Step> steps = plan(cfg);
+    int i = 0;
+    for (const Step& st : steps) {
+        QString tag = (simulate ? "[dry-run] " : "") + st.title;
+        progress(i, tag);
+        if (!simulate) {
+            QProcess p;
+            p.start(st.program, st.args);
+            if (!p.waitForStarted(15000)) {
+                error = QString("Could not start '%1' for step: %2").arg(st.program, st.title);
+                return false;
+            }
+            p.waitForFinished(-1);
+            if (p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
+                error = QString("Step failed: %1\n%2").arg(st.title,
+                          QString::fromUtf8(p.readAllStandardError()));
+                return false;
+            }
+        }
+        ++i;
+    }
+    progress(steps.size(), simulate ? "Dry run complete." : "Install complete.");
+    return true;
+}

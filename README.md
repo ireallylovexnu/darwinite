@@ -27,12 +27,11 @@ docs/        architecture, formats, integration
 integration/ PureDarwin build + driver integration
 ```
 
-## Build
+## Download
 
-```
-make            # builds dpac, dpm, darwinite-init, darwinite-installer
-make test       # codec + package-manager + init tests
-```
+Grab the latest **Darwinite ISO** from the
+[Releases](https://github.com/ireallylovexnu/darwinite/releases) page and write it to
+a USB stick or boot it in a VM. No build step needed.
 
 ## Status
 
@@ -48,5 +47,5 @@ archive.
 
 ## License
 
-MIT. Darwin/XNU itself is covered by the Apple Public Source License; PureDarwin and
+BSD-2-Clause. Darwin/XNU itself is covered by the Apple Public Source License; PureDarwin and
 its components keep their own licenses. See `LICENSE`.

@@ -1,4 +1,4 @@
-// Minimal SHA-256 (public-domain style, compact). Header-only, no deps.
+
 #pragma once
 #include <cstdint>
 #include <cstring>
@@ -92,4 +92,4 @@ private:
     uint64_t len_ = 0;
 };
 
-} // namespace dpa
+} 
