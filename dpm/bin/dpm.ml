@@ -18,8 +18,11 @@ let print_help () =
      \  remove <name>...       remove installed packages\n\
      \  upgrade                upgrade all installed packages\n\
      \  files <name>           list files owned by an installed package\n\
+     \  owns <path>            show which installed package owns a path\n\
+     \  provides <name>        show package that provides a name\n\
      \  verify [name]...       check installed files against recorded hashes\n\
      \  build <dir>            pack a package directory into a .dpm\n\
+     \  doctor                 check dpac/curl and database paths\n\
      \  version                print version\n\n\
      options:\n\
      \  --root <dir>           install root (default /)\n\
