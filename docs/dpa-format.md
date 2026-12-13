@@ -56,7 +56,7 @@ the raw unique-blob stream.
 
 ## Packing
 
-1. Produce a deterministic tar of the package dir (sorted names, mtime 0, uid/gid 0).
+1. Write a deterministic ustar stream of the package dir with dpac's built-in writer (sorted names, mtime 0, uid/gid 0, no external tar).
 2. FastCDC-split the tar with min/avg/max = 2 KiB / 8 KiB / 64 KiB.
 3. Hash each chunk (SHA-256 → 128 bit); if unseen, append to the unique stream and
    record its size/hash; either way record the blob id in the logical table.

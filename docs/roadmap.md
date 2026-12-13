@@ -2,7 +2,7 @@
 
 ## Done
 
-- `.dpm` codec (`dpac`): CDC dedup + zstd-ultra, verify, round-trip tests.
+- `.dpm` codec (`dpac`): built-in deterministic ustar writer/reader (no external tar), CDC dedup + zstd-ultra, verify, symlink/long-name/permission round-trip and byte-identical rebuild tests.
 - DPM: TOML index/manifest parsing, dependency resolution, install/remove/upgrade,
   sha256 verification, `.dpm` unpack through `dpac`, dependency-aware removal,
   `verify` against recorded file hashes, and a self-contained end-to-end test against
@@ -20,7 +20,7 @@
 - Ship real driver meta-packages (`gpu-amdgpu`, `gpu-i915`, `gpu-nouveau`,
   `nvidia-580`) that pull the correct kexts/firmware.
 - Argon autologin + first-boot dinit service set.
-- Reproducible `.dpm` (already deterministic tar; expose a `--reproducible` check).
+- Optional `dpac pack --check-reproducible` self-check (rebuild and compare).
 - Delta packages: reuse the chunk table across versions to download only changed
   chunks.
 - Signed `index.toml` and per-archive signatures.

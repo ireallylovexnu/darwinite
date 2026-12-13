@@ -7,6 +7,7 @@
 #include <zstd.h>
 
 #include <array>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -63,45 +64,242 @@ static bool write_file(const std::string& path, const Bytes& data) {
     return static_cast<bool>(f);
 }
 
-static std::string sh_quote(const std::string& s) {
-    std::string out = "'";
-    for (char c : s) { if (c == '\'') out += "'\\''"; else out += c; }
-    out += "'";
-    return out;
+static void put_octal(char* f, size_t width, uint64_t v) {
+    std::memset(f, '0', width - 1);
+    f[width - 1] = '\0';
+    size_t i = width - 1;
+    while (v && i > 0) { f[--i] = char('0' + (v & 7)); v >>= 3; }
 }
 
-static bool run_capture(const std::string& cmd, Bytes& out) {
-    FILE* p = popen(cmd.c_str(), "r");
-    if (!p) return false;
-    uint8_t buf[65536];
-    size_t n;
-    while ((n = fread(buf, 1, sizeof buf, p)) > 0) out.insert(out.end(), buf, buf + n);
-    int rc = pclose(p);
-    return rc == 0;
+static void put_chksum(char* f, uint64_t v) {
+    std::memset(f, '0', 6);
+    f[6] = '\0';
+    f[7] = ' ';
+    size_t i = 6;
+    while (v && i > 0) { f[--i] = char('0' + (v & 7)); v >>= 3; }
 }
 
+static bool get_octal(const char* f, size_t n, uint64_t& v) {
+    v = 0;
+    size_t i = 0;
+    while (i < n && (f[i] == ' ' || f[i] == '\0')) ++i;
+    for (; i < n && f[i] >= '0' && f[i] <= '7'; ++i) v = v * 8 + uint64_t(f[i] - '0');
+    return true;
+}
+
+static bool split_ustar_name(const std::string& name, std::string& prefix, std::string& base) {
+    if (name.size() <= 100) { prefix.clear(); base = name; return true; }
+    std::string best_prefix, best_base;
+    for (size_t i = 0; i < name.size(); ++i) {
+        if (name[i] != '/') continue;
+        size_t plen = i;
+        size_t blen = name.size() - i - 1;
+        if (plen <= 155 && blen <= 100 && blen > 0) {
+            best_prefix = name.substr(0, plen);
+            best_base = name.substr(i + 1);
+        }
+    }
+    if (best_base.empty()) return false;
+    prefix = best_prefix;
+    base = best_base;
+    return true;
+}
+
+static void append_data(Bytes& out, const uint8_t* p, size_t n) {
+    if (n) out.insert(out.end(), p, p + n);
+    size_t pad = (512 - (n % 512)) % 512;
+    out.insert(out.end(), pad, 0);
+}
+
+static void write_header_fixed(Bytes& out, const std::string& base, const std::string& prefix,
+                               char type, uint64_t size, uint64_t mode, const std::string& link) {
+    char h[512];
+    std::memset(h, 0, sizeof h);
+    std::memcpy(h, base.data(), std::min<size_t>(base.size(), 100));
+    put_octal(h + 100, 8, mode & 07777);
+    put_octal(h + 108, 8, 0);
+    put_octal(h + 116, 8, 0);
+    put_octal(h + 124, 12, size);
+    put_octal(h + 136, 12, 0);
+    std::memset(h + 148, ' ', 8);
+    h[156] = type;
+    std::memcpy(h + 157, link.data(), std::min<size_t>(link.size(), 100));
+    std::memcpy(h + 257, "ustar", 5);
+    h[262] = '\0';
+    h[263] = '0';
+    h[264] = '0';
+    if (!prefix.empty()) std::memcpy(h + 345, prefix.data(), std::min<size_t>(prefix.size(), 155));
+    unsigned sum = 0;
+    for (int i = 0; i < 512; ++i) sum += static_cast<unsigned char>(h[i]);
+    put_chksum(h + 148, sum);
+    out.insert(out.end(), h, h + 512);
+}
+
+static void write_longname(Bytes& out, const std::string& name) {
+    std::string data = name;
+    data.push_back('\0');
+    write_header_fixed(out, "././@LongLink", "", 'L', data.size(), 0644, "");
+    append_data(out, reinterpret_cast<const uint8_t*>(data.data()), data.size());
+}
+
+static void write_entry(Bytes& out, const std::string& rel, char type, uint64_t size,
+                        uint64_t mode, const std::string& link, const Bytes& data) {
+    std::string prefix, base;
+    if (!split_ustar_name(rel, prefix, base)) {
+        write_longname(out, rel);
+        prefix.clear();
+        base = rel.size() > 100 ? rel.substr(rel.size() - 100) : rel;
+    }
+    write_header_fixed(out, base, prefix, type, size, mode, link);
+    if (type == '0') append_data(out, data.data(), data.size());
+}
+
+static bool tar_walk(const fs::path& dir, const std::string& rel, Bytes& out) {
+    std::error_code ec;
+    std::vector<fs::directory_entry> entries;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+        entries.push_back(*it);
+    if (ec) return false;
+    std::sort(entries.begin(), entries.end(), [](const fs::directory_entry& a, const fs::directory_entry& b) {
+        return a.path().filename().string() < b.path().filename().string();
+    });
+    for (const auto& e : entries) {
+        std::string name = e.path().filename().string();
+        std::string childrel = rel.empty() ? name : rel + "/" + name;
+        auto st = fs::symlink_status(e.path(), ec);
+        if (ec || !fs::exists(st)) continue;
+        uint64_t mode = static_cast<uint64_t>(st.permissions());
+        if (fs::is_symlink(st)) {
+            std::string target = fs::read_symlink(e.path(), ec).generic_string();
+            if (ec) return false;
+            write_entry(out, childrel, '2', 0, mode, target, {});
+        } else if (fs::is_directory(st)) {
+            write_entry(out, childrel, '5', 0, mode, "", {});
+            if (!tar_walk(e.path(), childrel, out)) return false;
+        } else if (fs::is_regular_file(st)) {
+            Bytes data;
+            if (!read_file(e.path().string(), data)) return false;
+            write_entry(out, childrel, '0', data.size(), mode, "", data);
+        }
+    }
+    return true;
+}
 
 static bool tar_dir(const std::string& dir, Bytes& out) {
-    std::string cmd = "tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner "
-                      "--format=gnu -cf - -C " + sh_quote(dir) + " . 2>/dev/null";
-    return run_capture(cmd, out);
+    std::error_code ec;
+    if (!fs::is_directory(dir, ec)) return false;
+    out.clear();
+    if (!tar_walk(fs::path(dir), "", out)) return false;
+    out.resize(out.size() + 1024, 0);
+    return true;
+}
+
+static bool path_is_safe(const std::string& s) {
+    if (s.empty() || s[0] == '/') return false;
+    size_t i = 0;
+    while (i <= s.size()) {
+        size_t j = s.find('/', i);
+        std::string comp = s.substr(i, (j == std::string::npos ? s.size() : j) - i);
+        if (comp == "..") return false;
+        if (j == std::string::npos) break;
+        i = j + 1;
+    }
+    return true;
+}
+
+static void parse_pax(const char* d, size_t n, std::string& path_out) {
+    size_t i = 0;
+    while (i < n) {
+        size_t sp = i;
+        while (sp < n && d[sp] != ' ') ++sp;
+        if (sp >= n) break;
+        std::string lenstr(d + i, sp - i);
+        size_t len = std::strtoull(lenstr.c_str(), nullptr, 10);
+        if (len == 0 || i + len > n || i + len <= sp) break;
+        size_t eq = sp + 1;
+        size_t end = i + len;
+        while (eq < end && d[eq] != '=') ++eq;
+        if (eq < end) {
+            std::string key(d + sp + 1, eq - (sp + 1));
+            size_t vbegin = eq + 1;
+            size_t vend = end;
+            if (vend > vbegin && d[vend - 1] == '\n') --vend;
+            if (key == "path") path_out.assign(d + vbegin, vend - vbegin);
+        }
+        i += len;
+    }
 }
 
 static bool untar_bytes(const Bytes& tar, const std::string& dest) {
     std::error_code ec;
     fs::create_directories(dest, ec);
-    char tmpl[] = "/tmp/dpacXXXXXX";
-    int fd = mkstemp(tmpl);
-    if (fd < 0) return false;
-    close(fd);
-    std::string tmp = tmpl;
-    bool ok = write_file(tmp, tar);
-    if (ok) {
-        std::string cmd = "tar -xpf " + sh_quote(tmp) + " -C " + sh_quote(dest) + " 2>/dev/null";
-        ok = std::system(cmd.c_str()) == 0;
+    std::vector<std::pair<fs::path, uint64_t>> dir_modes;
+    std::string longname, pax_path;
+    size_t p = 0;
+    while (p + 512 <= tar.size()) {
+        const char* h = reinterpret_cast<const char*>(tar.data() + p);
+        bool zero = true;
+        for (int i = 0; i < 512; ++i) if (h[i]) { zero = false; break; }
+        if (zero) break;
+        char type = h[156];
+        uint64_t size = 0, mode = 0;
+        get_octal(h + 124, 12, size);
+        get_octal(h + 100, 8, mode);
+        std::string name(h, ::strnlen(h, 100));
+        std::string prefix(h + 345, ::strnlen(h + 345, 155));
+        if (!prefix.empty()) name = prefix + "/" + name;
+        std::string link(h + 157, ::strnlen(h + 157, 100));
+        p += 512;
+        size_t blocks = (size + 511) / 512;
+        if (p + blocks * 512 > tar.size()) return false;
+        if (type == 'L') {
+            if (size && p + size <= tar.size())
+                longname.assign(reinterpret_cast<const char*>(tar.data() + p),
+                                ::strnlen(reinterpret_cast<const char*>(tar.data() + p), size));
+            p += blocks * 512;
+            continue;
+        }
+        if (type == 'x') {
+            if (size && p + size <= tar.size())
+                parse_pax(reinterpret_cast<const char*>(tar.data() + p), size, pax_path);
+            p += blocks * 512;
+            continue;
+        }
+        std::string use = !longname.empty() ? longname : (!pax_path.empty() ? pax_path : name);
+        longname.clear();
+        pax_path.clear();
+        if (!path_is_safe(use)) return false;
+        fs::path out = fs::path(dest) / use;
+        if (type == '5') {
+            fs::create_directories(out, ec);
+            dir_modes.emplace_back(out, mode);
+        } else if (type == '2') {
+            fs::create_directories(out.parent_path(), ec);
+            fs::remove(out, ec);
+            fs::create_symlink(link, out, ec);
+            if (ec) return false;
+        } else if (type == '1') {
+            if (!path_is_safe(link)) return false;
+            fs::create_directories(out.parent_path(), ec);
+            fs::remove(out, ec);
+            fs::create_hard_link(fs::path(dest) / link, out, ec);
+            if (ec) return false;
+        } else if (type == '0' || type == '\0') {
+            fs::create_directories(out.parent_path(), ec);
+            fs::remove(out, ec);
+            std::ofstream f(out, std::ios::binary);
+            if (!f) return false;
+            if (size) f.write(reinterpret_cast<const char*>(tar.data() + p), std::streamsize(size));
+            f.close();
+            if (!f) return false;
+            fs::permissions(out, static_cast<fs::perms>(mode & 07777), fs::perm_options::replace, ec);
+        }
+        p += blocks * 512;
     }
-    fs::remove(tmp, ec);
-    return ok;
+    for (const auto& [path, mode] : dir_modes)
+        fs::permissions(path, static_cast<fs::perms>((mode & 07777) | 0700),
+                        fs::perm_options::replace, ec);
+    return true;
 }
 
 
