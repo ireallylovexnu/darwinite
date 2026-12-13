@@ -25,8 +25,9 @@ dpac verify <in.dpm>               # hash-check every unique chunk + replay
 2. **Deduplication** — identical chunks (across files, across versions, across
    packages) are stored once; the chunk table just references a blob id.
 3. **zstd `-22 --long=27`** — maximum ratio with long-distance matching over the
-   whole unique-chunk stream.
-4. Fixed tar metadata (`--sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner`)
+   whole unique-chunk stream. Set `DPAC_LEVEL=1..22` to trade ratio for speed
+   (useful for very large binaries).
+4. A deterministic built-in ustar writer (sorted names, mtime 0, uid/gid 0)
    makes archives reproducible, so rebuilt packages dedup against old ones.
 
 `dpac info` reports `total_ratio`, `zstd_ratio` and `dedup_ratio`.
@@ -39,6 +40,6 @@ cmake --build build -j
 sudo cmake --install build
 ```
 
-Requires `libzstd` (dev headers) and `tar`.
+Requires `libzstd` (dev headers). No system `tar` needed (built-in deterministic ustar).
 
 See `../docs/dpa-format.md` for the byte layout.
