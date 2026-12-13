@@ -68,7 +68,8 @@ QList<Step> Installer::plan(const InstallConfig& cfg) {
     s.append({"Create EFI + root partitions", "sgdisk",
               {"-n", "1:0:+512M", "-t", "1:ef00",
                "-n", "2:0:0", "-t", "2:" + rootType, disk}, true});
-    s.append({"Format EFI (FAT32)", "mkfs.vfat", {"-F", "32", esp}, true});
+    s.append({"Format EFI (FAT32)", "sh",
+              {"-c", "newfs_msdos -F 32 -v EFI " + esp + " 2>/dev/null || mkfs.vfat -F 32 -n EFI " + esp}, true});
     if (cfg.fs == Filesystem::HfsPlus) {
         s.append({"Format root (HFS+)", "sh",
                   {"-c", "newfs_hfs -v Darwinite " + root + " 2>/dev/null || mkfs.hfsplus -L Darwinite " + root}, true});
@@ -84,7 +85,7 @@ QList<Step> Installer::plan(const InstallConfig& cfg) {
                   {"-c", "mount_apfs " + root + " " + kRoot + " 2>/dev/null || mount -t apfs " + root + " " + kRoot}, false});
     }
     s.append({"Mount ESP", "sh", {"-c",
-              "mkdir -p " + kRoot + "/boot/efi && mount " + esp + " " + kRoot + "/boot/efi"}, false});
+              "mkdir -p " + kRoot + "/boot/efi && (mount_msdos " + esp + " " + kRoot + "/boot/efi 2>/dev/null || mount -t msdos " + esp + " " + kRoot + "/boot/efi 2>/dev/null || mount " + esp + " " + kRoot + "/boot/efi)"}, false});
     s.append({"Update package index", "env",
               {"DPM_DPAC=" + isoBin + "/dpac", dpm, "--repo", repo, "--root", kRoot, "update"}, false});
     s.append({"Install Darwinite base system", "env",
@@ -95,10 +96,11 @@ QList<Step> Installer::plan(const InstallConfig& cfg) {
     s.append({"Install dpac", "cp", {isoBin + "/dpac", kRoot + "/usr/bin/dpac"}, false});
     s.append({"Install init", "cp", {isoBin + "/darwinite-init", kRoot + "/sbin/darwinite-init"}, false});
     s.append({"Install bootloader", "darwinite-bootctl",
-              {"install", "--esp", esp, "--root", root}, false});
+              {"install", "--esp", esp, "--root", root, "--fs", fsLabel.toLower()}, false});
     s.append({"Configure hostname and user", "darwinite-config",
               {"--root", kRoot, "--hostname", cfg.hostname,
-               "--user", cfg.username, "--fullname", cfg.fullName}, false});
+               "--user", cfg.username, "--fullname", cfg.fullName,
+               "--fs", fsLabel.toLower(), "--root-device", root}, false});
 
     if (cfg.installDesktop) {
         s.append({"Install Argon desktop", "env",

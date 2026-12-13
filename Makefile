@@ -1,4 +1,4 @@
-.PHONY: all components dpac dpm init installer test install clean
+.PHONY: all components dpac dpm init installer test install packages clean
 
 PREFIX ?= /usr/local
 
@@ -35,6 +35,9 @@ install: components
 	ln -sf dpm $(DESTDIR)$(PREFIX)/bin/DPM
 	install -m 755 init/build/darwinite-init $(DESTDIR)$(PREFIX)/sbin/darwinite-init
 	install -m 755 installer/build/darwinite-installer $(DESTDIR)$(PREFIX)/bin/darwinite-installer
+
+packages: components
+	sh tools/package-components.sh
 
 clean:
 	rm -rf dpac/build init/build installer/build dpm/_build

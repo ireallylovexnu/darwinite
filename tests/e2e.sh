@@ -128,4 +128,33 @@ test ! -e "$RUN_ROOT/usr/lib"
 test ! -e "$RUN_ROOT/usr/bin"
 test ! -e "$RUN_ROOT/usr/share/app"
 
+dpm install app >/dev/null
+test -f "$RUN_ROOT/usr/lib/libfoo.txt"
+
+printf 'libfoo payload v2\n' > "$REPO/packages/libfoo/lib/libfoo.txt"
+cat > "$REPO/packages/libfoo/package.toml" <<'EOF'
+name = "libfoo"
+version = "1.1.0"
+description = "e2e library"
+license = "BSD-2-Clause"
+depends = []
+provides = ["libfoo"]
+
+[install]
+prefix = "/usr"
+EOF
+"$DPAC_ABS" pack "$REPO/packages/libfoo" "$REPO/packages/libfoo/libfoo-1.1.0.dpm" >/dev/null 2>&1
+
+{
+  printf 'version = 1\nname = "e2e"\ndescription = "e2e repository"\n\n'
+  write_entry libfoo 1.1.0 "e2e library" "[]"
+  write_entry app 1.0.0 "e2e application" '["libfoo"]'
+} > "$REPO/index.toml"
+
+dpm update >/dev/null
+dpm upgrade >/dev/null
+dpm list installed | grep -q 'libfoo'
+grep -q 'v2' "$RUN_ROOT/usr/lib/libfoo.txt"
+dpm verify libfoo >/dev/null
+
 echo "e2e tests passed"

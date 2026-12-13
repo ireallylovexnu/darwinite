@@ -127,12 +127,17 @@ let () =
       Hashtbl.fold
         (fun name ver acc ->
           match Resolve.latest best name with
-          | Some p when Resolve.compare_versions p.version ver > 0 -> p :: acc
+          | Some p when Resolve.compare_versions p.version ver > 0 -> name :: acc
           | _ -> acc)
         inst []
     in
     if outdated = [] then print_endline "everything is up to date"
-    else List.iter (fun p -> Install.install_pkg ctx p) outdated
+    else begin
+      let inst' = Hashtbl.copy inst in
+      List.iter (fun n -> Hashtbl.remove inst' n) outdated;
+      let pkgs = Resolve.resolve idx outdated ~installed:inst' ~force:false in
+      List.iter (fun p -> Install.install_pkg ctx p) pkgs
+    end
   in
 
   let run () =

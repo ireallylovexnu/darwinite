@@ -30,6 +30,7 @@ cp dpac/build/dpac "$BIN_DEST/dpac"
 cp init/build/darwinite-init "$BIN_DEST/darwinite-init"
 cp installer/build/darwinite-installer "$BIN_DEST/darwinite-installer"
 cp "$DPM_BIN" "$BIN_DEST/dpm"
+chmod +x "$BIN_DEST/dpac" "$BIN_DEST/darwinite-init" "$BIN_DEST/darwinite-installer" "$BIN_DEST/dpm"
 
 export DPM_DPAC="$ROOT_DIR/dpac/build/dpac"
 

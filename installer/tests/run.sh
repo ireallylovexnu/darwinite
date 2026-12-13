@@ -10,6 +10,7 @@ plan() { "$BIN" --plan "$1"; }
 nv="$(plan nvidia580)"
 printf '%s\n' "$nv" | grep -q 'Image flavor:    nvidia'
 printf '%s\n' "$nv" | grep -q 'Filesystem:      APFS'
+printf '%s\n' "$nv" | grep -q 'Format EFI (FAT32)'
 printf '%s\n' "$nv" | grep -q 'Format root (APFS)'
 printf '%s\n' "$nv" | grep -q 'Mount root (APFS)'
 printf '%s\n' "$nv" | grep -q 'Install Darwinite base system'

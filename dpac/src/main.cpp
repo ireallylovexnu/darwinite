@@ -303,12 +303,22 @@ static bool untar_bytes(const Bytes& tar, const std::string& dest) {
 }
 
 
+static int dpac_level() {
+    const char* e = std::getenv("DPAC_LEVEL");
+    if (!e || !*e) return 22;
+    int v = std::atoi(e);
+    if (v < 1) v = 1;
+    if (v > 22) v = 22;
+    return v;
+}
+
 static bool zstd_compress(const Bytes& src, Bytes& dst) {
     ZSTD_CCtx* c = ZSTD_createCCtx();
     if (!c) return false;
-    ZSTD_CCtx_setParameter(c, ZSTD_c_compressionLevel, 22);
+    int level = dpac_level();
+    ZSTD_CCtx_setParameter(c, ZSTD_c_compressionLevel, level);
     ZSTD_CCtx_setParameter(c, ZSTD_c_windowLog, 27);
-    ZSTD_CCtx_setParameter(c, ZSTD_c_enableLongDistanceMatching, 1);
+    ZSTD_CCtx_setParameter(c, ZSTD_c_enableLongDistanceMatching, level >= 10 ? 1 : 0);
     ZSTD_CCtx_setParameter(c, ZSTD_c_contentSizeFlag, 1);
     ZSTD_CCtx_setParameter(c, ZSTD_c_checksumFlag, 1);
     size_t bound = ZSTD_compressBound(src.size());

@@ -15,6 +15,11 @@ PureDarwin builds several images. Darwinite picks one at install time:
 | `default` | firmware framebuffer; `amdgpu`, `i915`, `nouveau` via drm-kmod |
 | `nvidia` (`image-nvidia`) | NVIDIA's proprietary **580** driver through `PDNVLoader` |
 
+## Root filesystem
+
+The installer defaults to **APFS** (GPT type `af0a`, formatted with `newfs_apfs` /
+`mkfs.apfs`) to match PureDarwin's APFS support; HFS+ is selectable as an alternative.
+
 ## GPU drivers
 
 | Selection | Backing | Notes |

@@ -6,14 +6,14 @@ package manager, init, installer, package format and package repository.
 
 Darwinite keeps PureDarwin's Argon desktop (the `neuswc` Wayland compositor) and its
 GPU stack — `amdgpu`, `i915` and `nouveau` via `fbsdkpi` / drm-kmod — and adds the
-missing system pieces:
+missing system pieces. Installs target **APFS** by default (HFS+ optional).
 
 | Piece | Name | Language | What it does |
 |-------|------|----------|--------------|
 | Package manager | **DPM** | OCaml | installs/removes/upgrades packages from `.dpm` archives |
 | Init / service manager | **darwinite-init** | C++ | dinit-style dependency-ordered supervision |
 | Archive codec | **dpac** | C++ | deduplicating, zstd-ultra `.dpm` packer |
-| Installer | **darwinite-installer** | C++ / Qt6 | graphical disk + system installer |
+| Installer | **darwinite-installer** | C++ / Qt6 | graphical disk + system installer (APFS/HFS+) |
 | Package repo | **darwinite-repo** | TOML | `index.toml` + `packages/<name>/` |
 
 ## Layout
