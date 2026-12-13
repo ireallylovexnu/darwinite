@@ -1,36 +1,48 @@
 #!/bin/sh
 set -eu
 FLAVOR="${FLAVOR:-default}"
-FLAKE="${PUREDARWIN_FLAKE:-github:PureDarwin/PureDarwin}"
-OUT="${OUT:-darwinite-$FLAVOR.iso}"
 DIST="${DIST:-dist}"
+OUT="${OUT:-darwinite-$FLAVOR.iso}"
+REPO_DIR="${REPO_DIR:-../darwinite-repo}"
+DPM_BIN="${DPM_BIN:-dpm/_build/default/bin/dpm.exe}"
 
-ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-cd "$ROOT"
+ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+cd "$ROOT_DIR"
 
 make components
 
-command -v nix >/dev/null 2>&1 || {
-  echo "iso: nix is required to build the PureDarwin image" >&2
-  exit 1
-}
-
-mkdir -p "$DIST"
-nix build "$FLAKE#image-$FLAVOR" -o result-puredarwin
-
-IMG="$(find -L result-puredarwin -maxdepth 3 -type f \( -name '*.iso' -o -name '*.img' -o -name '*.raw' \) | head -n 1)"
-if [ -z "$IMG" ]; then
-  echo "iso: no image found in the PureDarwin build output" >&2
+if [ ! -f "$REPO_DIR/index.toml" ]; then
+  echo "iso: no repository at $REPO_DIR (set REPO_DIR)" >&2
   exit 1
 fi
 
-cp "$IMG" "$DIST/$OUT"
+STAGE="$DIST/iso"
+SYSROOT="$STAGE/run/darwinite/sysroot"
+REPO_DEST="$STAGE/run/darwinite/repo"
+BIN_DEST="$STAGE/run/darwinite/bin"
 
-mkdir -p "$DIST/bin"
-cp dpac/build/dpac "$DIST/bin/dpac"
-cp init/build/darwinite-init "$DIST/bin/darwinite-init"
-cp installer/build/darwinite-installer "$DIST/bin/darwinite-installer"
-cp dpm/_build/default/bin/dpm.exe "$DIST/bin/dpm"
+rm -rf "$STAGE"
+mkdir -p "$SYSROOT" "$REPO_DEST" "$BIN_DEST"
 
-echo "iso: wrote $DIST/$OUT (flavor: $FLAVOR)"
-echo "iso: components in $DIST/bin"
+cp -R "$REPO_DIR/." "$REPO_DEST/"
+
+cp dpac/build/dpac "$BIN_DEST/dpac"
+cp init/build/darwinite-init "$BIN_DEST/darwinite-init"
+cp installer/build/darwinite-installer "$BIN_DEST/darwinite-installer"
+cp "$DPM_BIN" "$BIN_DEST/dpm"
+
+export DPM_DPAC="$ROOT_DIR/dpac/build/dpac"
+
+if [ -n "${PACKAGES:-}" ]; then
+  "$DPM_BIN" --root "$SYSROOT" --repo "$REPO_DEST/index.toml" --yes update
+  "$DPM_BIN" --root "$SYSROOT" --repo "$REPO_DEST/index.toml" --yes install $PACKAGES
+fi
+
+mkdir -p "$DIST"
+if command -v xorriso >/dev/null 2>&1; then
+  xorriso -as mkisofs -o "$DIST/$OUT" -R -J "$STAGE"
+  echo "iso: wrote $DIST/$OUT (flavor: $FLAVOR)"
+else
+  "$DPM_DPAC" pack "$STAGE" "$DIST/$OUT.dpm"
+  echo "iso: xorriso not found; packed the image tree with dpac -> $DIST/$OUT.dpm" >&2
+fi

@@ -51,8 +51,9 @@ QList<Step> Installer::plan(const InstallConfig& cfg) {
     const QString disk = cfg.targetDisk;
     const QString esp = partName(disk, 1);
     const QString root = partName(disk, 2);
-    const QString img = kIsoBase + "/images/" + imageFlavor(cfg.gpu) + ".dpm";
     const QString isoBin = kIsoBase + "/bin";
+    const QString dpm = isoBin + "/dpm";
+    const QString repo = kIsoBase + "/repo/index.toml";
 
     s.append({"Wipe partition table", "sgdisk", {"--zap-all", disk}, true});
     s.append({"Create EFI + root partitions", "sgdisk",
@@ -63,8 +64,10 @@ QList<Step> Installer::plan(const InstallConfig& cfg) {
     s.append({"Mount root", "mount", {root, kRoot}, false});
     s.append({"Mount ESP", "sh", {"-c",
               "mkdir -p " + kRoot + "/boot/efi && mount " + esp + " " + kRoot + "/boot/efi"}, false});
-    s.append({"Unpack PureDarwin image (" + imageFlavor(cfg.gpu) + ")", "dpac",
-              {"unpack", img, kRoot}, false});
+    s.append({"Update package index", dpm,
+              {"--repo", repo, "--root", kRoot, "update"}, false});
+    s.append({"Install Darwinite base system", dpm,
+              {"--repo", repo, "--root", kRoot, "install", "darwinite-base"}, false});
     s.append({"Install DPM", "cp", {isoBin + "/dpm", kRoot + "/usr/bin/dpm"}, false});
     s.append({"Install dpac", "cp", {isoBin + "/dpac", kRoot + "/usr/bin/dpac"}, false});
     s.append({"Install init", "cp", {isoBin + "/darwinite-init", kRoot + "/sbin/darwinite-init"}, false});
@@ -75,13 +78,15 @@ QList<Step> Installer::plan(const InstallConfig& cfg) {
                "--user", cfg.username, "--fullname", cfg.fullName}, false});
 
     if (cfg.installDesktop) {
-        s.append({"Install Argon desktop", "dpm", {"--root", kRoot, "install", "argon-desktop"}, false});
-        s.append({"Install Xorg", "dpm", {"--root", kRoot, "install", "xorg-server", "mesa"}, false});
+        s.append({"Install Argon desktop", dpm,
+                  {"--repo", repo, "--root", kRoot, "install", "argon-desktop"}, false});
+        s.append({"Install Xorg", dpm,
+                  {"--repo", repo, "--root", kRoot, "install", "xorg-server", "mesa"}, false});
     }
 
     for (const QString& pkg : dpmPackages(cfg.gpu)) {
-        s.append({"Install GPU driver " + pkg, "dpm",
-                  {"--root", kRoot, "install", pkg}, false});
+        s.append({"Install GPU driver " + pkg, dpm,
+                  {"--repo", repo, "--root", kRoot, "install", pkg}, false});
     }
 
     s.append({"Flush filesystems", "sync", {}, false});

@@ -14,7 +14,7 @@
 
 ## Next
 
-- Fuse DPM/dpac/init/installer into the PureDarwin Nix image in `iso/`.
+- Fuse DPM/dpac/init/installer into a bootable image with the DPM-driven `iso/` build.
 - Ship real driver meta-packages (`gpu-amdgpu`, `gpu-i915`, `gpu-nouveau`,
   `nvidia-580`) that pull the correct kexts/firmware.
 - Argon autologin + first-boot dinit service set.

@@ -27,15 +27,15 @@ ships no Apple-proprietary binaries.
 - **darwinite-init** (C++): a dinit-style service manager. Parses
   `/etc/dinit.d/*.service`, builds a dependency graph, starts services in order,
   supervises them, restarts per policy and stops them on shutdown.
-- **darwinite-installer** (Qt6/C++): partitions a disk, unpacks the PureDarwin image
-  flavor, installs DPM/init/dpac, configures the bootloader, user and desktop, and
-  installs the chosen GPU driver. NVIDIA 580 selects the `image-nvidia` flavor.
+- **darwinite-installer** (Qt6/C++): partitions a disk, then installs the base system,
+  components and chosen GPU driver with DPM from the repository carried on the ISO.
+  NVIDIA 580 selects the `nvidia` flavor + `nvidia-580` package.
 
 ## Boot and install flow
 
 1. Boot the Darwinite ISO (a PureDarwin image; `image-nvidia` for NVIDIA 580).
-2. `darwinite-installer` partitions the target disk, unpacks the image, and installs
-   the components + selected driver packages through DPM.
+2. `darwinite-installer` partitions the target disk, then installs `darwinite-base`,
+   the components and the selected driver with DPM from the on-image repository.
 3. On first boot `darwinite-init` starts the Darwinite service set (networking, the
    desktop session, etc.); launchd keeps serving the Darwin frameworks that expect it.
 4. `DPM update` / `DPM install` manage packages from `darwinite-repo`.

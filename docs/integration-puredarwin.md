@@ -49,5 +49,6 @@ XNU is a Linux system.
 - the Argon desktop and Xorg selections
 - the chosen GPU driver package and, for NVIDIA 580, the `image-nvidia` base
 
-The `iso/` build and `.github/workflows/iso.yml` assemble the installable image in CI
-from a PureDarwin flake plus these components.
+The `iso/` build and `.github/workflows/iso.yml` assemble the image tree with DPM: the
+base system, desktop and GPU drivers are installed from `darwinite-repo`, with no
+external build system involved.
