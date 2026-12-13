@@ -162,13 +162,13 @@ let () =
         let needle = String.lowercase_ascii (String.concat " " terms) in
         List.iter
           (fun (p : Manifest.package) ->
-            if Util.contains ~needle (String.lowercase_ascii p.name)
-               || Util.contains ~needle (String.lowercase_ascii p.description)
+            let hay = String.lowercase_ascii (p.name ^ " " ^ p.description ^ " " ^ String.concat " " p.provides) in
+            if Util.contains ~needle hay
             then Printf.printf "%-20s %-10s %s\n" p.name p.version p.description)
           (sorted_best idx)
     | "info" :: name :: _ ->
         let idx = load_index () in
-        (match Resolve.latest (Resolve.best_map idx) name with
+        (match Resolve.latest (Resolve.provider_map idx) name with
          | None -> Printf.eprintf "DPM: no such package: %s\n" name; exit 1
          | Some (p : Manifest.package) ->
              Printf.printf "name:        %s\n" p.name;
@@ -199,6 +199,11 @@ let () =
     | ("remove" | "uninstall") :: names ->
         List.iter (fun n -> Install.remove_pkg ctx n) names
     | "upgrade" :: _ -> cmd_upgrade ()
+    | "provides" :: name :: _ ->
+        let idx = load_index () in
+        (match Resolve.latest (Resolve.provider_map idx) name with
+         | None -> Printf.eprintf "DPM: no provider for %s\n" name; exit 1
+         | Some p -> Printf.printf "%s %s\n" p.name p.version)
     | "files" :: name :: _ ->
         (match Install.files_of ctx name with
          | None -> Printf.eprintf "DPM: %s is not installed\n" name; exit 1
