@@ -1,0 +1,69 @@
+#!/bin/sh
+set -eu
+
+ESP=""
+ROOT=""
+ROOTDEV=""
+FS="apfs"
+BOOTLOADER="refind"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    install) shift ;;
+    --esp) ESP="$2"; shift 2 ;;
+    --root) ROOT="$2"; shift 2 ;;
+    --root-device) ROOTDEV="$2"; shift 2 ;;
+    --fs) FS="$2"; shift 2 ;;
+    --bootloader) BOOTLOADER="$2"; shift 2 ;;
+    *) echo "darwinite-bootctl: unknown arg: $1" >&2; exit 2 ;;
+  esac
+done
+
+[ -n "$ESP" ] || { echo "darwinite-bootctl: --esp required" >&2; exit 2; }
+[ -n "$ROOT" ] || { echo "darwinite-bootctl: --root required" >&2; exit 2; }
+
+mkdir -p "$ESP/EFI/BOOT" "$ESP/EFI/refind"
+
+ARCH=$(uname -m 2>/dev/null || echo x86_64)
+case "$ARCH" in
+  arm64|aarch64) REFIND_BIN="refind_aa64.efi"; BOOT_BIN="BOOTAA64.EFI" ;;
+  *) REFIND_BIN="refind_x64.efi"; BOOT_BIN="BOOTX64.EFI" ;;
+esac
+
+find_refind() {
+  for p in \
+    "$ROOT/boot/efi/EFI/refind/$REFIND_BIN" \
+    "/mnt/darwinite/boot/efi/EFI/refind/$REFIND_BIN" \
+    "/run/darwinite/sysroot/boot/efi/EFI/refind/$REFIND_BIN" \
+    "/usr/share/refind/$REFIND_BIN"; do
+    [ -f "$p" ] && { echo "$p"; return 0; }
+  done
+  return 1
+}
+
+REFIND_SRC=$(find_refind || true)
+if [ -z "$REFIND_SRC" ]; then
+  echo "darwinite-bootctl: $REFIND_BIN not found (install refind package first)" >&2
+  exit 1
+fi
+
+cp "$REFIND_SRC" "$ESP/EFI/BOOT/$BOOT_BIN"
+cp "$REFIND_SRC" "$ESP/EFI/refind/$REFIND_BIN"
+
+for d in icons drivers_x64 drivers_aa64 tools_x64 tools_aa64 themes; do
+  if [ -d "$ROOT/boot/efi/EFI/refind/$d" ]; then
+    mkdir -p "$ESP/EFI/refind/$d"
+    cp -R "$ROOT/boot/efi/EFI/refind/$d/." "$ESP/EFI/refind/$d/"
+  fi
+done
+
+CONF="$ROOT/boot/efi/EFI/refind/refind.conf"
+if [ -f "$CONF" ]; then
+  cp "$CONF" "$ESP/EFI/refind/refind.conf"
+fi
+
+if command -v bless >/dev/null 2>&1; then
+  bless --folder "$ESP/EFI/BOOT" --file "$ESP/EFI/BOOT/$BOOT_BIN" --setBoot >/dev/null 2>&1 || true
+fi
+
+echo "darwinite-bootctl: installed rEFInd ($BOOT_BIN) to $ESP"
