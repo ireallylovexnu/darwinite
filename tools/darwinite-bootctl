@@ -30,18 +30,19 @@ case "$ARCH" in
   *) REFIND_BIN="refind_x64.efi"; BOOT_BIN="BOOTX64.EFI" ;;
 esac
 
-find_refind() {
+find_file() {
+  name="$1"
   for p in \
-    "$ROOT/boot/efi/EFI/refind/$REFIND_BIN" \
-    "/mnt/darwinite/boot/efi/EFI/refind/$REFIND_BIN" \
-    "/run/darwinite/sysroot/boot/efi/EFI/refind/$REFIND_BIN" \
-    "/usr/share/refind/$REFIND_BIN"; do
+    "$ROOT/boot/efi/EFI/refind/$name" \
+    "/mnt/darwinite/boot/efi/EFI/refind/$name" \
+    "/run/darwinite/sysroot/boot/efi/EFI/refind/$name" \
+    "/usr/share/refind/$name"; do
     [ -f "$p" ] && { echo "$p"; return 0; }
   done
   return 1
 }
 
-REFIND_SRC=$(find_refind || true)
+REFIND_SRC=$(find_file "$REFIND_BIN" || true)
 if [ -z "$REFIND_SRC" ]; then
   echo "darwinite-bootctl: $REFIND_BIN not found (install refind package first)" >&2
   exit 1
@@ -51,15 +52,44 @@ cp "$REFIND_SRC" "$ESP/EFI/BOOT/$BOOT_BIN"
 cp "$REFIND_SRC" "$ESP/EFI/refind/$REFIND_BIN"
 
 for d in icons drivers_x64 drivers_aa64 tools_x64 tools_aa64 themes; do
-  if [ -d "$ROOT/boot/efi/EFI/refind/$d" ]; then
+  src=""
+  for base in "$ROOT/boot/efi/EFI/refind" "/run/darwinite/sysroot/boot/efi/EFI/refind"; do
+    [ -d "$base/$d" ] && { src="$base/$d"; break; }
+  done
+  if [ -n "$src" ]; then
     mkdir -p "$ESP/EFI/refind/$d"
-    cp -R "$ROOT/boot/efi/EFI/refind/$d/." "$ESP/EFI/refind/$d/"
+    cp -R "$src/." "$ESP/EFI/refind/$d/"
   fi
 done
 
-CONF="$ROOT/boot/efi/EFI/refind/refind.conf"
-if [ -f "$CONF" ]; then
-  cp "$CONF" "$ESP/EFI/refind/refind.conf"
+CONF_SRC=$(find_file "refind.conf" || true)
+if [ -n "$CONF_SRC" ]; then
+  cp "$CONF_SRC" "$ESP/EFI/refind/refind.conf"
+else
+  cat > "$ESP/EFI/refind/refind.conf" <<EOF
+timeout 10
+use_nvram false
+scanfor manual,external
+showtools shell,memtest,about,shutdown,reboot,firmware
+default_selection "Darwinite"
+banner_scale fillscreen
+icons_dir icons
+resolution max
+
+menuentry "Darwinite" {
+    icon /EFI/refind/icons/os_darwin.png
+    volume "Darwinite"
+    loader /EFI/BOOT/$BOOT_BIN
+    options "root=${FS}:Darwinite -v"
+}
+
+menuentry "Darwinite (Recovery)" {
+    icon /EFI/refind/icons/os_darwin.png
+    volume "Darwinite"
+    loader /EFI/BOOT/$BOOT_BIN
+    options "root=${FS}:Darwinite -s"
+}
+EOF
 fi
 
 if command -v bless >/dev/null 2>&1; then

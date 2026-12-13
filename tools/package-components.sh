@@ -54,4 +54,5 @@ make_pkg darwinite-init "dinit-style service manager for Darwinite" "/" \
 
 make_pkg darwinite-installer "Graphical installer for Darwinite" "/usr" \
   "$ROOT_DIR/installer/build/darwinite-installer:bin/darwinite-installer" \
-  "$ROOT_DIR/tools/darwinite-bootctl:sbin/darwinite-bootctl"
+  "$ROOT_DIR/tools/darwinite-bootctl:sbin/darwinite-bootctl" \
+  "$ROOT_DIR/tools/darwinite-config:sbin/darwinite-config"

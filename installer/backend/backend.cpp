@@ -97,9 +97,9 @@ QList<Step> Installer::plan(const InstallConfig& cfg) {
     s.append({"Install init", "cp", {isoBin + "/darwinite-init", kRoot + "/sbin/darwinite-init"}, false});
     s.append({"Install rEFInd", "env",
               {"DPM_DPAC=" + isoBin + "/dpac", dpm, "--repo", repo, "--root", kRoot, "install", "refind"}, false});
-    s.append({"Install bootloader", "darwinite-bootctl",
+    s.append({"Install bootloader", isoBin + "/darwinite-bootctl",
               {"install", "--esp", esp, "--root", root, "--fs", fsLabel.toLower(), "--bootloader", "refind"}, false});
-    s.append({"Configure hostname and user", "darwinite-config",
+    s.append({"Configure hostname and user", isoBin + "/darwinite-config",
               {"--root", kRoot, "--hostname", cfg.hostname,
                "--user", cfg.username, "--fullname", cfg.fullName,
                "--fs", fsLabel.toLower(), "--root-device", root}, false});

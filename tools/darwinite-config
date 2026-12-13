@@ -1,0 +1,74 @@
+#!/bin/sh
+set -eu
+
+ROOT=""
+HOSTNAME="darwinite"
+USER=""
+FULLNAME=""
+FS="apfs"
+ROOTDEV=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root) ROOT="$2"; shift 2 ;;
+    --hostname) HOSTNAME="$2"; shift 2 ;;
+    --user) USER="$2"; shift 2 ;;
+    --fullname) FULLNAME="$2"; shift 2 ;;
+    --fs) FS="$2"; shift 2 ;;
+    --root-device) ROOTDEV="$2"; shift 2 ;;
+    *) echo "darwinite-config: unknown arg: $1" >&2; exit 2 ;;
+  esac
+done
+
+[ -n "$ROOT" ] || { echo "darwinite-config: --root required" >&2; exit 2; }
+
+mkdir -p "$ROOT/etc" "$ROOT/var/db" "$ROOT/Users"
+
+printf '%s\n' "$HOSTNAME" > "$ROOT/etc/hostname"
+cat > "$ROOT/etc/hosts" <<EOF
+127.0.0.1 localhost
+127.0.0.1 $HOSTNAME
+::1 localhost
+EOF
+
+cat > "$ROOT/etc/darwinite-release" <<EOF
+NAME=Darwinite
+ID=darwinite
+PRETTY_NAME=Darwinite
+BASE=PureDarwin
+ROOT_FS=$FS
+EOF
+
+mkdir -p "$ROOT/Library/Preferences/SystemConfiguration"
+cat > "$ROOT/Library/Preferences/SystemConfiguration/SystemVersion.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>ProductName</key><string>Darwinite</string>
+  <key>ProductVersion</key><string>0.1.0</string>
+</dict>
+</plist>
+EOF
+
+if [ -n "$ROOTDEV" ]; then
+  mkdir -p "$ROOT/etc/fstab.d"
+  case "$FS" in
+    hfs|hfs+) FSTYPE="hfs" ;;
+    *) FSTYPE="apfs" ;;
+  esac
+  printf '%s / %s rw 0 1\n' "$ROOTDEV" "$FSTYPE" > "$ROOT/etc/fstab.d/root.fstab"
+fi
+
+if [ -n "$USER" ]; then
+  mkdir -p "$ROOT/Users/$USER"
+  if command -v chroot >/dev/null 2>&1 && command -v dscl >/dev/null 2>&1; then
+    :
+  fi
+  cat > "$ROOT/var/db/.darwinite-user" <<EOF
+USER=$USER
+FULLNAME=$FULLNAME
+EOF
+fi
+
+echo "darwinite-config: configured $ROOT ($HOSTNAME, fs=$FS)"
