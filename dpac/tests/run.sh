@@ -22,6 +22,7 @@ head -c 20000 /dev/urandom > "$TMP/src/share/rand.bin"
 
 "$DPAC" pack "$TMP/src" "$TMP/pkg.dpm" >/dev/null 2>&1
 "$DPAC" verify "$TMP/pkg.dpm" >/dev/null
+"$DPAC" list "$TMP/pkg.dpm" | grep -q 'bin/hello'
 "$DPAC" unpack "$TMP/pkg.dpm" "$TMP/out" >/dev/null 2>&1
 diff -r "$TMP/src" "$TMP/out"
 test -L "$TMP/out/bin/hello-link"

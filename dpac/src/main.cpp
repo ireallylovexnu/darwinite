@@ -481,6 +481,56 @@ static bool unpack(const std::string& in_path, const std::string& dest) {
     return true;
 }
 
+static bool list_archive(const std::string& in_path) {
+    Bytes in;
+    if (!read_file(in_path, in)) { std::cerr << "dpac: could not read " << in_path << "\n"; return false; }
+    Archive a;
+    if (!parse_archive(in, a)) return false;
+    Bytes tar;
+    if (!reconstruct(a, tar)) return false;
+    size_t p = 0;
+    std::string longname, pax_path;
+    while (p + 512 <= tar.size()) {
+        const char* h = reinterpret_cast<const char*>(tar.data() + p);
+        bool zero = true;
+        for (int i = 0; i < 512; ++i) if (h[i]) { zero = false; break; }
+        if (zero) break;
+        char type = h[156];
+        uint64_t size = 0, mode = 0;
+        get_octal(h + 124, 12, size);
+        get_octal(h + 100, 8, mode);
+        std::string name(h, ::strnlen(h, 100));
+        std::string prefix(h + 345, ::strnlen(h + 345, 155));
+        if (!prefix.empty()) name = prefix + "/" + name;
+        std::string link(h + 157, ::strnlen(h + 157, 100));
+        p += 512;
+        size_t blocks = (size + 511) / 512;
+        if (p + blocks * 512 > tar.size()) return false;
+        if (type == 'L') {
+            if (size && p + size <= tar.size())
+                longname.assign(reinterpret_cast<const char*>(tar.data() + p),
+                                ::strnlen(reinterpret_cast<const char*>(tar.data() + p), size));
+            p += blocks * 512;
+            continue;
+        }
+        if (type == 'x') {
+            if (size && p + size <= tar.size())
+                parse_pax(reinterpret_cast<const char*>(tar.data() + p), size, pax_path);
+            p += blocks * 512;
+            continue;
+        }
+        std::string use = !longname.empty() ? longname : (!pax_path.empty() ? pax_path : name);
+        longname.clear();
+        pax_path.clear();
+        char t = (type == '5') ? 'd' : (type == '2' ? 'l' : (type == '0' || type == '\0' ? '-' : '?'));
+        std::cout << t << " " << std::oct << (mode & 07777) << std::dec << " " << size << " " << use;
+        if (type == '2') std::cout << " -> " << link;
+        std::cout << "\n";
+        p += blocks * 512;
+    }
+    return true;
+}
+
 static bool info(const std::string& in_path) {
     Bytes in;
     if (!read_file(in_path, in)) { std::cerr << "dpac: could not read " << in_path << "\n"; return false; }
@@ -538,6 +588,7 @@ static int usage() {
         "  dpac pack   <dir>     <out.dpm>\n"
         "  dpac unpack <in.dpm>  <dir>\n"
         "  dpac info   <in.dpm>\n"
+        "  dpac list   <in.dpm>\n"
         "  dpac verify <in.dpm>\n";
     return 2;
 }
@@ -548,6 +599,7 @@ int main(int argc, char** argv) {
     if (cmd == "pack" && argc == 4) return pack(argv[2], argv[3]) ? 0 : 1;
     if (cmd == "unpack" && argc == 4) return unpack(argv[2], argv[3]) ? 0 : 1;
     if (cmd == "info" && argc == 3) return info(argv[2]) ? 0 : 1;
+    if (cmd == "list" && argc == 3) return list_archive(argv[2]) ? 0 : 1;
     if (cmd == "verify" && argc == 3) return verify(argv[2]) ? 0 : 1;
     return usage();
 }
