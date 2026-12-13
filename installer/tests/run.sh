@@ -9,6 +9,9 @@ plan() { "$BIN" --plan "$1"; }
 
 nv="$(plan nvidia580)"
 printf '%s\n' "$nv" | grep -q 'Image flavor:    nvidia'
+printf '%s\n' "$nv" | grep -q 'Filesystem:      APFS'
+printf '%s\n' "$nv" | grep -q 'Format root (APFS)'
+printf '%s\n' "$nv" | grep -q 'Mount root (APFS)'
 printf '%s\n' "$nv" | grep -q 'Install Darwinite base system'
 printf '%s\n' "$nv" | grep -q 'Install GPU driver nvidia-580'
 printf '%s\n' "$nv" | grep -q 'Install Argon desktop'
@@ -28,5 +31,6 @@ fi
 hfs="$("$BIN" --plan amd --fs hfs+)"
 printf '%s\n' "$hfs" | grep -q 'Filesystem:      HFS+'
 printf '%s\n' "$hfs" | grep -q 'Format root (HFS+)'
+printf '%s\n' "$hfs" | grep -q 'Mount root (HFS+)'
 
 echo "installer tests passed"

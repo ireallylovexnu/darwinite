@@ -76,13 +76,19 @@ QList<Step> Installer::plan(const InstallConfig& cfg) {
         s.append({"Format root (APFS)", "sh",
                   {"-c", "newfs_apfs -v Darwinite " + root + " 2>/dev/null || mkfs.apfs -L Darwinite " + root}, true});
     }
-    s.append({"Mount root", "mount", {root, kRoot}, false});
+    if (cfg.fs == Filesystem::HfsPlus) {
+        s.append({"Mount root (HFS+)", "sh",
+                  {"-c", "mount_hfs " + root + " " + kRoot + " 2>/dev/null || mount -t hfsplus " + root + " " + kRoot}, false});
+    } else {
+        s.append({"Mount root (APFS)", "sh",
+                  {"-c", "mount_apfs " + root + " " + kRoot + " 2>/dev/null || mount -t apfs " + root + " " + kRoot}, false});
+    }
     s.append({"Mount ESP", "sh", {"-c",
               "mkdir -p " + kRoot + "/boot/efi && mount " + esp + " " + kRoot + "/boot/efi"}, false});
-    s.append({"Update package index", dpm,
-              {"--repo", repo, "--root", kRoot, "update"}, false});
-    s.append({"Install Darwinite base system", dpm,
-              {"--repo", repo, "--root", kRoot, "install", "darwinite-base"}, false});
+    s.append({"Update package index", "env",
+              {"DPM_DPAC=" + isoBin + "/dpac", dpm, "--repo", repo, "--root", kRoot, "update"}, false});
+    s.append({"Install Darwinite base system", "env",
+              {"DPM_DPAC=" + isoBin + "/dpac", dpm, "--repo", repo, "--root", kRoot, "install", "darwinite-base"}, false});
     s.append({"Install DPM", "cp", {isoBin + "/dpm", kRoot + "/usr/bin/dpm"}, false});
     s.append({"Link DPM command", "sh",
               {"-c", "ln -sf dpm " + kRoot + "/usr/bin/DPM"}, false});
@@ -95,15 +101,15 @@ QList<Step> Installer::plan(const InstallConfig& cfg) {
                "--user", cfg.username, "--fullname", cfg.fullName}, false});
 
     if (cfg.installDesktop) {
-        s.append({"Install Argon desktop", dpm,
-                  {"--repo", repo, "--root", kRoot, "install", "argon-desktop"}, false});
-        s.append({"Install Xorg", dpm,
-                  {"--repo", repo, "--root", kRoot, "install", "xorg-server", "mesa"}, false});
+        s.append({"Install Argon desktop", "env",
+                  {"DPM_DPAC=" + isoBin + "/dpac", dpm, "--repo", repo, "--root", kRoot, "install", "argon-desktop"}, false});
+        s.append({"Install Xorg", "env",
+                  {"DPM_DPAC=" + isoBin + "/dpac", dpm, "--repo", repo, "--root", kRoot, "install", "xorg-server", "mesa"}, false});
     }
 
     for (const QString& pkg : dpmPackages(cfg.gpu)) {
-        s.append({"Install GPU driver " + pkg, dpm,
-                  {"--repo", repo, "--root", kRoot, "install", pkg}, false});
+        s.append({"Install GPU driver " + pkg, "env",
+                  {"DPM_DPAC=" + isoBin + "/dpac", dpm, "--repo", repo, "--root", kRoot, "install", pkg}, false});
     }
 
     s.append({"Flush filesystems", "sync", {}, false});
