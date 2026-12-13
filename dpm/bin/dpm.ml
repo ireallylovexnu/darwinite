@@ -203,6 +203,12 @@ let () =
         (match Install.files_of ctx name with
          | None -> Printf.eprintf "DPM: %s is not installed\n" name; exit 1
          | Some r -> List.iter print_endline r.Manifest.r_files)
+    | "owns" :: path :: _ ->
+        (match Install.package_owner ctx path with
+         | Some n -> print_endline n
+         | None -> Printf.eprintf "DPM: no owner for %s\n" path; exit 1)
+    | "owns" :: [] ->
+        Printf.eprintf "DPM: owns requires a path\n"; exit 2
     | "verify" :: names ->
         let inst = installed () in
         let targets =

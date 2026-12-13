@@ -164,6 +164,16 @@ let files_of ctx name =
   if not (Sys.file_exists path) then None
   else Some (Manifest.parse_record (Util.read_file path))
 
+let package_owner ctx relpath =
+  let needle = Util.strip_leading_slash relpath in
+  let found = ref None in
+  List.iter
+    (fun (r : Manifest.record) ->
+      if !found = None && List.exists (fun f -> f = needle) r.r_files then
+        found := Some r.r_name)
+    (installed_records ctx);
+  !found
+
 let verify_pkg ctx name =
   match files_of ctx name with
   | None ->

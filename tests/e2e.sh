@@ -102,6 +102,8 @@ test -f "$RUN_ROOT/usr/share/app/README"
 dpm list installed | grep -q app
 dpm list installed | grep -q libfoo
 dpm files libfoo | grep -q 'usr/lib/libfoo.txt'
+dpm owns usr/lib/libfoo.txt | grep -q '^libfoo$'
+dpm owns /usr/lib/libfoo.txt | grep -q '^libfoo$'
 dpm verify app libfoo >/dev/null
 
 printf 'tampered\n' > "$RUN_ROOT/usr/share/app/README"
